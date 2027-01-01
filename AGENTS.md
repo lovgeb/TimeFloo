@@ -20,6 +20,12 @@ This repository (`lovgeb/TimeFloo`) is a **public, open-source** project. All hu
   - Copyrighted verbatim docs, full `.sdef`/plist dumps, raw symbol dumps, or proprietary assets.
   - DRM, license, or Setapp bypass code or instructions.
   - References to unrelated private projects or internal repositories.
+- **Local & CI pre-commit verification**: Install and run the repository's `pre-commit` hook suite (JSON/YAML/Markdown linting, secret scanning via `gitleaks`, and `scripts/check-compliance.sh`) locally before opening a pull request so local checks match `.github/workflows/pre-commit.yml`:
+
+  ```bash
+  pre-commit install
+  pre-commit run --all-files --show-diff-on-failure
+  ```
 
 ## 3. Code, Schema & PR Conventions
 
