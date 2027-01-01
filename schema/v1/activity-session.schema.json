@@ -49,7 +49,24 @@
         "id": { "type": "string", "minLength": 1 },
         "parentID": { "type": ["string", "null"], "default": null },
         "title": { "type": "string", "minLength": 1 },
-        "color": { "type": ["string", "null"], "pattern": "^#[0-9A-Fa-f]{6}$", "default": null },
+        "color": {
+          "type": ["string", "null"],
+          "pattern": "^#[0-9A-Fa-f]{6}$",
+          "default": null,
+          "description": "Optional 6-digit hex color (#RRGGBB). Clients must validate contrast against both light and dark surface backgrounds per WCAG 2.2 SC 1.4.3 (at least 4.5:1 for normal text and 3:1 for large text, Technique G18) and SC 1.4.11 (at least 3:1 non-text contrast for UI components and graphical objects, Technique G207), automatically adjusting foreground text or border colors when needed and never relying on color alone (SC 1.4.1)."
+        },
+        "icon": {
+          "type": ["string", "null"],
+          "minLength": 1,
+          "default": null,
+          "description": "Optional cross-platform semantic icon token (for example, 'briefcase', 'code', 'book', or 'palette') rather than platform-locked SF Symbol names. Paired with title as a non-color visual cue per WCAG 2.2 SC 1.4.1 (Techniques G14 and G182); clients apply a deterministic neutral fallback when null."
+        },
+        "pattern": {
+          "type": ["string", "null"],
+          "enum": ["solid", "diagonal", "dots", "horizontal", "crosshatch", "vertical", null],
+          "default": null,
+          "description": "Optional non-color fill pattern for color-plus-pattern rendering per WCAG 2.2 SC 1.4.1 and Technique G111. Clients assign a deterministic fallback pattern when null."
+        },
         "sortOrder": { "type": "integer", "minimum": 0 },
         "productivityScore": { "type": "integer", "minimum": -2, "maximum": 2 },
         "ruleSpecJSON": { "type": ["string", "null"], "default": null, "description": "Serialized rule predicate matching identifier, hostname, or optional title." },
