@@ -271,6 +271,36 @@ def validate_all(schema_dir: Path, fixtures_dir: Path) -> int:
             if stem not in covered_invalid:
                 errors.append(f"Missing invalid fixture coverage for {stem}.schema.json")
 
+    case_file = fixtures_dir / "activity-session-cases.json"
+    if case_file.exists() and not errors:
+        case_doc, err = _load_json(case_file)
+        if err is not None:
+            errors.append(err)
+        elif not isinstance(case_doc, dict) or not isinstance(case_doc.get("cases"), list):
+            errors.append(f"{case_file}: expected an object with a 'cases' array")
+        else:
+            for case in case_doc["cases"]:
+                case_name = case.get("name", "<unnamed>")
+                schema_ref = case.get("schema", "")
+                stem = schema_ref[:-len(".schema.json")] if schema_ref.endswith(".schema.json") else schema_ref
+                if stem not in schemas_by_stem:
+                    errors.append(f"{case_file}: case '{case_name}' references unknown schema '{schema_ref}'")
+                    continue
+                _, schema_doc = schemas_by_stem[stem]
+                validator = Draft202012Validator(
+                    schema_doc,
+                    registry=registry,
+                    format_checker=format_checker,
+                )
+                validation_errors = list(validator.iter_errors(case.get("payload")))
+                expect_valid = bool(case.get("expectValid"))
+                is_valid = len(validation_errors) == 0
+                if is_valid != expect_valid:
+                    detail = "unexpectedly valid" if is_valid else f"unexpected error: {validation_errors[0].message}"
+                    errors.append(f"{case_file}: case '{case_name}' {detail}")
+                else:
+                    print(f"OK (case '{case_name}' -> {'valid' if is_valid else 'rejected'})")
+
     if errors:
         for err in errors:
             print(f"ERROR: {err}", file=sys.stderr)
