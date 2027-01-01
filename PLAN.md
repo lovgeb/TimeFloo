@@ -15,7 +15,7 @@
 
 ## 2. How TimeFloo Surpasses Timing
 
-Clean-room findings from [docs/TIMING_REVERSE_ENGINEERING.md](docs/TIMING_REVERSE_ENGINEERING.md) and [docs/TIMING_UX_GAPS.md](docs/TIMING_UX_GAPS.md) identify eight concrete dimensions where TimeFloo improves on Timing.app (2027.1, build 616).
+Clean-room findings from [docs/TIMING_REVERSE_ENGINEERING.md](docs/TIMING_REVERSE_ENGINEERING.md) and [docs/TIMING_UX_GAPS.md](docs/TIMING_UX_GAPS.md) identify nine concrete dimensions where TimeFloo improves on Timing.app (2027.1, build 616).
 
 | Dimension | Timing.app Limitation (Observed / Inferred) | TimeFloo Advantage | Verification Signal |
 |---|---|---|---|
@@ -24,9 +24,10 @@ Clean-room findings from [docs/TIMING_REVERSE_ENGINEERING.md](docs/TIMING_REVERS
 | **Privacy, sync & AI** | *Observed*: ships `Sentry.framework` (8.4 MB) across processes; non-E2EE gRPC sync (`web.timingapp.com`); AI summaries require a sync account and reference `api.openai.com` / `app.openpipe.ai`. | **Zero third-party telemetry** (no Sentry/analytics SDK), **no mandatory cloud account**. Optional sync must be **E2EE-only**. AI workflows run via local/BYOK or opt-in local MCP. | Zero outbound network traffic by default; no crash/telemetry SDK linked. |
 | **Footprint & stack** | *Observed*: ~155 MB bundle combining `RxSwift`/`RxCocoa`/`RxRelay`, `GRPC`, `SwiftProtobuf`, `swift-nio`, `Sentry`, `WebKit`, `Appscript`, and `TimingLegacy`. | Lean native Swift (`Swift Concurrency` + `Observation` + SQLite WAL) with a pure, platform-agnostic `TimeFlooCore` package and minimal menu-bar daemon. | Headless `TimeFlooCore` builds with zero `AppKit`/`SwiftUI` imports; small app target. |
 | **Rule transparency & audit** | *Observed*: rule and filter predicates are stored as opaque binary `BLOB`s. | **Human-readable, JSON-serializable rule AST** (version-controllable, import/exportable) with built-in deterministic **dry-run diff** and **dead/shadowed rule diagnostics**. | Rules round-trip cleanly through JSON; unit tests verify precedence and dead-rule detection. |
-| **Local MCP & CLI parity** | *Observed*: local Streamable HTTP MCP (`127.0.0.1:8463/mcp`) and cloud MCP are gated behind a paid tier and **omit report export and saved filter tools**. | **Free, ungated local MCP + CLI** sharing one query layer with full parity: activities, projects, rules, saved filters, summaries, and file exports (`CSV`/`JSON`/`Markdown`/`HTML`). | CLI and MCP expose identical filter and export operations with zero subscription gates. |
+| **Local MCP & CLI parity** | *Observed*: local Streamable HTTP MCP (`127.0.0.1:8463/mcp`) and cloud MCP are gated behind a paid tier and **omit report export and saved filter tools**. | **Free, ungated local MCP + CLI** sharing one query layer with full parity: activities, projects, rules, saved filters, summaries, and file exports (`CSV`/`JSON`/`Markdown`/`HTML`). | CLI and MCP expose identical filter and export operations with zero subscription gates, and HTML exports pass WCAG 2.2 AA checks per [docs/ACCESSIBILITY_CONTRACT.md](docs/ACCESSIBILITY_CONTRACT.md). |
 | **Browser tracking resilience** | *Observed*: relies on per-app `Appscript` AppleEvent bridges; no companion browser extension; Firefox has no dedicated AppleEvent extractor (*inferred* AX fallback). | Modular `DetailExtractor` protocol with honest degradation: core tracking works identically when extractors are disabled/denied, with room for an optional companion extension later. | Disabling or denying browser extraction leaves app-level timeline tracking unaffected. |
 | **Cross-platform ingestion** | *Observed*: mobile history relies on fragile Apple Biome `SEGB v2` / legacy SQLite parsing (hours of lag, no mobile Safari URLs, short retention). | Open, documented **[`schema/v1/`](schema/v1/) import contract** supporting native macOS, iOS, and HarmonyOS `ImportBatch` ingestion alongside optional best-effort OS imports. | Multi-device `ImportBatch` JSON validates against `schema/v1/` and deduplicates idempotently. |
+| **Accessibility (WCAG 2.2 AA)** | *Planned / Unverified baseline*: No published WCAG 2.2 AA contract for exported HTML reports or cross-platform UI controls in our clean-room baseline. | **WCAG 2.2 Level AA by default** for exported HTML reports and native UIs via one shared `TimeFlooCore` HTML template builder and reusable SwiftUI/ArkUI accessible wrappers ([docs/ACCESSIBILITY_CONTRACT.md](docs/ACCESSIBILITY_CONTRACT.md)), with zero reliance on macOS `AXUIElement` tracking permissions. | Automated HTML tests verify `lang`, `<title>`, landmarks/tables, contrast, and semantics; native UI PRs verify keyboard access, visible focus, and VoiceOver/screen-reader name, role, and value. |
 
 ## 3. Target Architecture
 
@@ -96,30 +97,30 @@ Each task below is intentionally **small, self-contained, and verifiable** so au
 6. **Event-Driven macOS Tracker Daemon**
    - *Scope*: `NSWorkspace.didActivateApplicationNotification`, active Space change, `NSWorkspace` sleep/wake, distributed lock/screensaver notifications, and `CGEventSource` / `IOPMCopyAssertionsByProcess` idle checks (zero tight polling).
    - *Verify*: Integration smoke test confirms event capture with 0 TCC dialogs and near-zero idle CPU.
-7. **Unified CLI & Local Export (`CSV` / `JSON` / `Markdown`)**
-   - *Scope*: Minimal CLI querying `TimeFlooCore` directly (summary by day/project/app, saved filter evaluation, rule dry-run audit, export to file) plus configurable data-retention pruning.
-   - *Verify*: Automated CLI tests validate exported `CSV`/`JSON`/`Markdown` output on fixture SQLite DBs.
+7. **Unified CLI & Local Export (`CSV` / `JSON` / `Markdown` / `HTML`)**
+   - *Scope*: Minimal CLI querying `TimeFlooCore` directly (summary by day/project/app, saved filter evaluation, rule dry-run audit, export to `CSV`/`JSON`/`Markdown`/`HTML` via a single headless HTML report template builder in `TimeFlooCore`) plus configurable data-retention pruning.
+   - *Verify*: Automated CLI and `TimeFlooCoreTests` checks validate exported `CSV`/`JSON`/`Markdown`/`HTML` output on fixture SQLite DBs, including WCAG 2.2 Level AA checks (`lang`, descriptive `<title>`, semantic landmarks/tables, contrast tokens, focus visibility, and accessible control names) per [docs/ACCESSIBILITY_CONTRACT.md](docs/ACCESSIBILITY_CONTRACT.md).
 8. **macOS Menu-Bar & Main Window UI Shell**
-   - *Scope*: Lightweight `SwiftUI` + `AppKit` shell (`LSUIElement` menu-bar toggle + main window): Today timeline, Daily/Weekly summary, Manual timer (start/stop/edit), Project & Rule editor with dry-run preview, and Export/Retention settings.
-   - *Verify*: `swift build -j 4` / app build succeeds with no `RxSwift`/`GRPC`/`Sentry` dependencies and 0 onboarding TCC prompts.
+   - *Scope*: Lightweight `SwiftUI` + `AppKit` shell (`LSUIElement` menu-bar toggle + main window) built on shared accessible SwiftUI wrapper components: Today timeline, Daily/Weekly summary, Manual timer (start/stop/edit), Project & Rule editor with dry-run preview, and Export/Retention settings.
+   - *Verify*: `swift build -j 4` / app build succeeds with no `RxSwift`/`GRPC`/`Sentry` dependencies and 0 onboarding TCC prompts (no default-on `AXUIElement`); UI passes WCAG 2.2 Level AA verification (full keyboard operability, visible focus indicators, VoiceOver programmatic name/role/value, and light/dark contrast) per [docs/ACCESSIBILITY_CONTRACT.md](docs/ACCESSIBILITY_CONTRACT.md).
 
 ### Phase 2 — Workflow Polish, Isolation & Ungated Local MCP
-- [ ] Non-modal **"What did you do while away?"** prompt on idle/lock return with coalescing thresholds.
+- [ ] Non-modal **"What did you do while away?"** prompt on idle/lock return with coalescing thresholds. *Verify*: Prompt actions are keyboard-operable without focus traps, display visible focus indicators, and expose VoiceOver name/role/value via shared SwiftUI wrappers per [docs/ACCESSIBILITY_CONTRACT.md](docs/ACCESSIBILITY_CONTRACT.md).
 - [ ] Opt-in browser **hostname** `DetailExtractor` (static timeout-guarded script bridge; transient in-memory read documented honestly; graceful no-op when denied; handle incognito/Private caveats).
 - [ ] Optional **XPC helper isolation** for `DetailExtractor` calls so hung/crashing target apps never stall the tracker daemon.
 - [ ] Calendar (`EventKit`) overlay & optional meeting/call detection (`CoreAudio` / `CoreMediaIO` / power assertions).
-- [ ] **Ungated local read-only MCP server** on `127.0.0.1` with explicit client approval, sharing the exact CLI query layer (full parity: activities, projects, rules, saved filters, summaries, and file exports).
+- [ ] **Ungated local read-only MCP server** on `127.0.0.1` with explicit client approval, sharing the exact CLI query layer (full parity: activities, projects, rules, saved filters, summaries, and file exports including `HTML`). *Verify*: MCP HTML exports reuse the single `TimeFlooCore` HTML template builder and pass the same automated WCAG 2.2 Level AA checks as CLI exports per [docs/ACCESSIBILITY_CONTRACT.md](docs/ACCESSIBILITY_CONTRACT.md).
 - [ ] Optional AppleScript dictionary (`.sdef`), `timefloo://` URL scheme, and App Intents / Focus Filter support.
 - [ ] *Strictly optional & off by default*: opt-in `AXUIElement` window-title / document-path extractor with clear warning copy about macOS 27.3's *"System & App Protection Override"* sheet.
 
 ### Phase 3 — iOS Extension & Cross-Device Merge
 - [ ] Document and test an **iOS Shortcuts** daily JSON export template targeting [`schema/v1/import-batch.schema.json`](schema/v1/import-batch.schema.json) (verify stock *"Get App & Website Activity"* action on a real iOS device).
 - [ ] Build macOS **Import Pipeline** with idempotent `ImportBatch` deduplication for Shortcuts JSON drops and on-device **Vision OCR** parsing of iOS Screen Time screenshots.
-- [ ] Evaluate optional **iOS Companion App** (manual timers, project tagging, sync, optional display-only `DeviceActivityReport` tab — note raw extraction is unavailable outside EU DMA).
+- [ ] Evaluate optional **iOS Companion App** (manual timers, project tagging, sync, optional display-only `DeviceActivityReport` tab — note raw extraction is unavailable outside EU DMA). *Verify*: Companion views reuse shared accessible SwiftUI wrappers and pass WCAG 2.2 Level AA checks (VoiceOver programmatic name/role/value, Full Keyboard Access operability, visible focus, and light/dark contrast) per [docs/ACCESSIBILITY_CONTRACT.md](docs/ACCESSIBILITY_CONTRACT.md).
 
 ### Phase 4 — HarmonyOS Extension
 - [ ] Verify target HarmonyOS distribution channel and `@ohos.resourceschedule.usageStatistics` eligibility (`ohos.permission.BUNDLE_ACTIVE_INFO` `system_basic` restriction) on a real HarmonyOS NEXT device/SDK.
-- [ ] Build HarmonyOS companion (ArkTS / ArkUI) consuming [`schema/v1/`](schema/v1/): manual timers, project quick-switch, screenshot OCR import fallback, and user-controlled sync (WebDAV / LAN / encrypted file export).
+- [ ] Build HarmonyOS companion (ArkTS / ArkUI) consuming [`schema/v1/`](schema/v1/): manual timers, project quick-switch, screenshot OCR import fallback, and user-controlled sync (WebDAV / LAN / encrypted file export). *Verify*: Companion screens reuse shared accessible ArkUI wrappers and pass WCAG 2.2 Level AA checks (screen-reader programmatic name/role/value, keyboard/focus navigation, visible focus, and contrast) per [docs/ACCESSIBILITY_CONTRACT.md](docs/ACCESSIBILITY_CONTRACT.md).
 
 ### Phase 5 — Optional Experimental Sources (Never Core Dependencies)
 - [ ] Re-evaluate opt-in macOS Biome `SEGB v2` folder-grant importer **only** if users explicitly request retrospective pre-install history (high OS-breakage risk).
