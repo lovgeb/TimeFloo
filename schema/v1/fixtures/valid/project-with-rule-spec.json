@@ -1,0 +1,65 @@
+{
+  "id": "proj-engineering",
+  "parentID": null,
+  "title": "Engineering",
+  "color": "#2F80ED",
+  "sortOrder": 1,
+  "productivityScore": 2,
+  "rulePriority": 10,
+  "ruleSpec": {
+    "schemaVersion": "1.0",
+    "predicate": {
+      "all": [
+        {
+          "any": [
+            {
+              "field": "applicationIdentifier",
+              "op": "in",
+              "value": [
+                "com.apple.dt.Xcode",
+                "com.apple.Terminal"
+              ]
+            },
+            {
+              "all": [
+                {
+                  "field": "applicationIdentifier",
+                  "op": "equals",
+                  "value": "com.apple.Safari"
+                },
+                {
+                  "field": "domain",
+                  "op": "suffix",
+                  "value": "example.dev"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "not": {
+            "field": "title",
+            "op": "contains",
+            "value": "Settings",
+            "caseSensitive": false
+          }
+        },
+        {
+          "field": "path",
+          "op": "isNull",
+          "value": true
+        },
+        {
+          "field": "platform",
+          "op": "equals",
+          "value": "macos"
+        },
+        {
+          "field": "source",
+          "op": "in",
+          "value": ["native", "manual"]
+        }
+      ]
+    }
+  }
+}

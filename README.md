@@ -14,7 +14,7 @@ Privacy-first, local-first screen & activity time tracker — starting with **ma
 ## Documentation & Contracts
 
 - [`PLAN.md`](PLAN.md) — Product positioning, **"How TimeFloo Surpasses Timing"** matrix, architecture diagram, and execution-ready milestone roadmap.
-- [`schema/v1/`](schema/v1/) — JSON Schema (Draft 2020-12) contracts for [`activity-session.schema.json`](schema/v1/activity-session.schema.json), [`daily-summary.schema.json`](schema/v1/daily-summary.schema.json), and [`import-batch.schema.json`](schema/v1/import-batch.schema.json).
+- [`schema/v1/`](schema/v1/) — JSON Schema (Draft 2020-12) contracts for [`activity-session.schema.json`](schema/v1/activity-session.schema.json), [`predicate-ast.schema.json`](schema/v1/predicate-ast.schema.json), [`daily-summary.schema.json`](schema/v1/daily-summary.schema.json), and [`import-batch.schema.json`](schema/v1/import-batch.schema.json).
 - [`docs/TIMING_REVERSE_ENGINEERING.md`](docs/TIMING_REVERSE_ENGINEERING.md) — Clean-room, read-only architectural and interoperability research notes on Timing.app.
 - [`docs/TIMING_UX_GAPS.md`](docs/TIMING_UX_GAPS.md) — Competitive gaps analysis and anti-patterns TimeFloo avoids.
 - [`docs/PLATFORM_FEASIBILITY.md`](docs/PLATFORM_FEASIBILITY.md) — API, permission, and privacy feasibility matrix across **macOS**, **iOS**, and **HarmonyOS**.
@@ -27,6 +27,7 @@ Validate all `schema/v1/` JSON files locally:
 
 ```bash
 for f in schema/v1/*.json; do python3 -m json.tool "$f" > /dev/null && echo "OK: $f"; done
+python3 scripts/validate_schemas.py
 ```
 
 ## Independence & Trademark Disclaimer

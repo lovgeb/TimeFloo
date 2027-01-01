@@ -60,6 +60,7 @@ flowchart TB
 All cross-platform entities are defined as JSON Schema (Draft 2020-12) contracts under [`schema/v1/`](schema/v1/):
 
 - [`activity-session.schema.json`](schema/v1/activity-session.schema.json) — `Device`, `Application`, `Project`, `Filter`, `AppActivity`, and `TaskActivity`.
+- [`predicate-ast.schema.json`](schema/v1/predicate-ast.schema.json) — Versioned boolean predicate AST profiles (`RuleSpec` for deterministic project rules and `FilterSpec` for saved timeline/report queries).
 - [`daily-summary.schema.json`](schema/v1/daily-summary.schema.json) — `DailyUsageSummary` and `DailyEntry` for privacy-preserving daily totals and OCR/Shortcut imports.
 - [`import-batch.schema.json`](schema/v1/import-batch.schema.json) — `ImportBatch` envelope keyed on `(deviceID, source, fileHash)` (SHA-256) for idempotent re-imports.
 
@@ -82,14 +83,14 @@ Each task below is intentionally **small, self-contained, and verifiable** so au
    - *Scope*: Add `Package.swift` with pure `TimeFlooCore` library target (zero `AppKit`/`SwiftUI` imports) and `TimeFlooCoreTests`.
    - *Verify*: `swift test -j 4` passes on macOS.
 2. **Domain Models & `schema/v1/` Codable Parity**
-   - *Scope*: Implement `Codable` Swift structs for `Device`, `Application`, `Project`, `Filter`, `AppActivity`, `TaskActivity`, `DailyUsageSummary`, and `ImportBatch`.
-   - *Verify*: Round-trip unit tests decode/encode fixture JSON matching `schema/v1/*.schema.json`.
+   - *Scope*: Implement `Codable` Swift structs for `Device`, `Application`, `Project`, `Filter`, `AppActivity`, `TaskActivity`, `DailyUsageSummary`, `ImportBatch`, and the structured `RuleSpec` / `FilterSpec` AST types (mapping `Project.ruleSpec` and `Filter.filterSpec` directly to Swift `Codable` AST models rather than raw JSON strings).
+   - *Verify*: Round-trip unit tests decode/encode fixture JSON matching `schema/v1/*.schema.json` (including `predicate-ast.schema.json`).
 3. **SQLite WAL Store**
-   - *Scope*: Implement local SQLite store (`WAL` mode, `foreign_keys = ON`, migrations) for normalized entities + soft-delete flags + `ImportBatch` unique constraint on `(deviceID, source, fileHash)`.
-   - *Verify*: Unit tests cover CRUD, WAL mode pragma check, and idempotent duplicate `ImportBatch` rejection.
+   - *Scope*: Implement local SQLite store (`WAL` mode, `foreign_keys = ON`, migrations) for normalized entities + soft-delete flags + `ImportBatch` unique constraint on `(deviceID, source, fileHash)`, serializing `ruleSpec` and `filterSpec` to canonical JSON only at the SQLite persistence boundary.
+   - *Verify*: Unit tests cover CRUD, WAL mode pragma check, canonical AST persistence round-trips, and idempotent duplicate `ImportBatch` rejection.
 4. **JSON Rule Engine + Dry-Run & Dead-Rule Audit**
-   - *Scope*: Implement serializable rule AST (`identifier`, `hostname`, optional `title`), priority ordering, retroactive re-application preview (dry-run diff), and dead/shadowed rule detector.
-   - *Verify*: Unit tests cover match precedence, hostname-only normalization, dry-run non-mutation, and shadowed-rule reporting.
+   - *Scope*: Evaluate structured `RuleSpec` and `FilterSpec` ASTs (`predicate-ast.schema.json`) directly from `Project.ruleSpec` and `Filter.filterSpec` (supporting `applicationIdentifier`, hostname-only `domain`, optional `title`/`path`, `platform`, `source`, and `FilterSpec` query fields), with priority ordering, retroactive re-application preview (dry-run diff), dead/shadowed rule detection, and canonical JSON serialization only at the SQLite persistence boundary.
+   - *Verify*: Unit tests cover match precedence, hostname-only normalization, AST depth limits, dry-run non-mutation, and shadowed-rule reporting.
 5. **Idle Coalescing & Session Merger**
    - *Scope*: Pure logic to close/split `AppActivity` spans on idle, sleep, lock, and screensaver transitions, with configurable coalescing gap and never-idle app exclusion list.
    - *Verify*: Deterministic unit tests cover rapid app switches, short micro-breaks, lock/unlock, and never-idle exclusions.

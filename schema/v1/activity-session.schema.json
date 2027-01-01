@@ -52,19 +52,29 @@
         "color": { "type": ["string", "null"], "pattern": "^#[0-9A-Fa-f]{6}$", "default": null },
         "sortOrder": { "type": "integer", "minimum": 0 },
         "productivityScore": { "type": "integer", "minimum": -2, "maximum": 2 },
-        "ruleSpecJSON": { "type": ["string", "null"], "default": null, "description": "Serialized rule predicate matching identifier, hostname, or optional title." },
+        "ruleSpec": {
+          "anyOf": [
+            { "$ref": "predicate-ast.schema.json#/$defs/RuleSpec" },
+            { "type": "null" }
+          ],
+          "default": null,
+          "description": "Structured rule predicate AST matching applicationIdentifier, hostname-only domain, optional title/path, platform, or source."
+        },
         "rulePriority": { "type": "integer", "minimum": 0 }
       }
     },
     "Filter": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "title", "filterSpecJSON", "sortOrder"],
+      "required": ["id", "title", "filterSpec", "sortOrder"],
       "properties": {
         "id": { "type": "string", "minLength": 1 },
         "parentID": { "type": ["string", "null"], "default": null },
         "title": { "type": "string", "minLength": 1 },
-        "filterSpecJSON": { "type": "string", "minLength": 2, "description": "Serialized query predicate for saved timeline/report filters." },
+        "filterSpec": {
+          "$ref": "predicate-ast.schema.json#/$defs/FilterSpec",
+          "description": "Structured query predicate AST for saved timeline and report filters."
+        },
         "sortOrder": { "type": "integer", "minimum": 0 }
       }
     },
