@@ -1,0 +1,100 @@
+{
+  "schemaVersion": "1.0",
+  "id": "batch-legacy-001",
+  "deviceID": "dev-mac-001",
+  "source": "manual",
+  "fileHash": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+  "importedAt": "2027-01-01T09:00:00Z",
+  "recordCount": 2,
+  "devices": [
+    {
+      "id": "dev-mac-001",
+      "globalID": "11111111-1111-4111-8111-111111111111",
+      "platform": "macos",
+      "displayName": "Workstation Mac",
+      "lastSeenAt": "2027-01-01T09:00:00Z"
+    }
+  ],
+  "applications": [
+    {
+      "id": "app-editor-001",
+      "platform": "macos",
+      "identifier": "com.example.editor",
+      "displayName": "Example Editor",
+      "categoryHint": "development"
+    }
+  ],
+  "projects": [
+    {
+      "id": "proj-eng-001",
+      "parentID": null,
+      "title": "Engineering",
+      "color": "#1E40AF",
+      "sortOrder": 0,
+      "productivityScore": 2,
+      "ruleSpecJSON": null,
+      "rulePriority": 10
+    }
+  ],
+  "activities": [
+    {
+      "kind": "app_activity",
+      "id": "act-001",
+      "deviceID": "dev-mac-001",
+      "applicationID": "app-editor-001",
+      "domain": null,
+      "title": null,
+      "path": null,
+      "projectID": "proj-eng-001",
+      "startAt": "2027-01-01T08:00:00Z",
+      "endAt": "2027-01-01T08:45:00Z",
+      "source": "native",
+      "isDeleted": false
+    },
+    {
+      "kind": "task_activity",
+      "id": "task-001",
+      "deviceID": "dev-mac-001",
+      "projectID": "proj-eng-001",
+      "title": "Design review",
+      "notes": null,
+      "startAt": "2027-01-01T08:45:00Z",
+      "endAt": "2027-01-01T09:00:00Z",
+      "source": "manual",
+      "isDeleted": false
+    }
+  ],
+  "dailySummaries": [
+    {
+      "schemaVersion": "1.0",
+      "date": "2027-01-01",
+      "timeZone": "UTC",
+      "device": {
+        "id": "dev-mac-001",
+        "globalID": "11111111-1111-4111-8111-111111111111",
+        "platform": "macos",
+        "displayName": "Workstation Mac",
+        "lastSeenAt": "2027-01-01T09:00:00Z"
+      },
+      "source": "native",
+      "totalDurationSeconds": 3600,
+      "idleDurationSeconds": 0,
+      "entries": [
+        {
+          "application": {
+            "id": "app-editor-001",
+            "platform": "macos",
+            "identifier": "com.example.editor",
+            "displayName": "Example Editor",
+            "categoryHint": "development"
+          },
+          "domain": null,
+          "projectID": "proj-eng-001",
+          "categoryHint": "development",
+          "durationSeconds": 2700,
+          "sessionCount": 1
+        }
+      ]
+    }
+  ]
+}
