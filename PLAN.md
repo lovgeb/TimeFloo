@@ -62,6 +62,7 @@ All cross-platform entities are defined as JSON Schema (Draft 2020-12) contracts
 - [`activity-session.schema.json`](schema/v1/activity-session.schema.json) — `Device`, `Application`, `Project`, `Filter`, `AppActivity`, and `TaskActivity`.
 - [`daily-summary.schema.json`](schema/v1/daily-summary.schema.json) — `DailyUsageSummary` and `DailyEntry` for privacy-preserving daily totals and OCR/Shortcut imports.
 - [`import-batch.schema.json`](schema/v1/import-batch.schema.json) — `ImportBatch` envelope keyed on `(deviceID, source, fileHash)` (SHA-256) for idempotent re-imports.
+- [`tracking-policy.schema.json`](schema/v1/tracking-policy.schema.json) — Local-only `TrackingPolicy` contract (`trackingState`, nullable `pausedAt`/`resumeAt`, `blockedAppIdentifiers`, `blockedDomains`) enforced via drop-at-capture so excluded apps/domains never enter SQLite or cross-device exports.
 
 > **Privacy invariant**: `domain`, `title`, and `path` remain nullable; default macOS tracking stores only `applicationID` (plus optional hostname-only `domain` when opted in). Full URLs and query strings are never persisted in default mode.
 
@@ -82,7 +83,7 @@ Each task below is intentionally **small, self-contained, and verifiable** so au
    - *Scope*: Add `Package.swift` with pure `TimeFlooCore` library target (zero `AppKit`/`SwiftUI` imports) and `TimeFlooCoreTests`.
    - *Verify*: `swift test -j 4` passes on macOS.
 2. **Domain Models & `schema/v1/` Codable Parity**
-   - *Scope*: Implement `Codable` Swift structs for `Device`, `Application`, `Project`, `Filter`, `AppActivity`, `TaskActivity`, `DailyUsageSummary`, and `ImportBatch`.
+   - *Scope*: Implement `Codable` Swift structs for `Device`, `Application`, `Project`, `Filter`, `AppActivity`, `TaskActivity`, `DailyUsageSummary`, `ImportBatch`, and local `TrackingPolicy`.
    - *Verify*: Round-trip unit tests decode/encode fixture JSON matching `schema/v1/*.schema.json`.
 3. **SQLite WAL Store**
    - *Scope*: Implement local SQLite store (`WAL` mode, `foreign_keys = ON`, migrations) for normalized entities + soft-delete flags + `ImportBatch` unique constraint on `(deviceID, source, fileHash)`.
@@ -90,22 +91,22 @@ Each task below is intentionally **small, self-contained, and verifiable** so au
 4. **JSON Rule Engine + Dry-Run & Dead-Rule Audit**
    - *Scope*: Implement serializable rule AST (`identifier`, `hostname`, optional `title`), priority ordering, retroactive re-application preview (dry-run diff), and dead/shadowed rule detector.
    - *Verify*: Unit tests cover match precedence, hostname-only normalization, dry-run non-mutation, and shadowed-rule reporting.
-5. **Idle Coalescing & Session Merger**
-   - *Scope*: Pure logic to close/split `AppActivity` spans on idle, sleep, lock, and screensaver transitions, with configurable coalescing gap and never-idle app exclusion list.
-   - *Verify*: Deterministic unit tests cover rapid app switches, short micro-breaks, lock/unlock, and never-idle exclusions.
+5. **Idle Coalescing, Tracking Policy & Session Merger**
+   - *Scope*: Pure logic to close/split `AppActivity` spans on idle, sleep, lock, screensaver, and pause transitions, with configurable coalescing gap, never-idle app exclusion list, and drop-at-capture `TrackingPolicy` enforcement (close the active `AppActivity` span immediately on pause, drop events matching `blockedAppIdentifiers` or `blockedDomains`—including subdomain suffixes—in memory before persistence, and auto-resume once `resumeAt` has elapsed).
+   - *Verify*: Deterministic `TimeFlooCoreTests` unit tests cover rapid app switches, short micro-breaks, lock/unlock, never-idle exclusions, pause span closure, expired `resumeAt` recovery, bundle identifier matching, and subdomain suffix matching.
 6. **Event-Driven macOS Tracker Daemon**
-   - *Scope*: `NSWorkspace.didActivateApplicationNotification`, active Space change, `NSWorkspace` sleep/wake, distributed lock/screensaver notifications, and `CGEventSource` / `IOPMCopyAssertionsByProcess` idle checks (zero tight polling).
-   - *Verify*: Integration smoke test confirms event capture with 0 TCC dialogs and near-zero idle CPU.
+   - *Scope*: `NSWorkspace.didActivateApplicationNotification`, active Space change, `NSWorkspace` sleep/wake, distributed lock/screensaver notifications, and `CGEventSource` / `IOPMCopyAssertionsByProcess` idle checks (zero tight polling). Enforce `TrackingPolicy` drop-at-capture in memory, schedule a single one-shot timer for `resumeAt` when paused with an expiry, and check the stored `resumeAt` timestamp on system wake so tracking resumes automatically if the Mac slept past `resumeAt`.
+   - *Verify*: Integration smoke test confirms event capture with 0 TCC dialogs, near-zero idle CPU, in-memory drop of blocked events, and one-shot / wake-based `resumeAt` auto-resume without polling.
 7. **Unified CLI & Local Export (`CSV` / `JSON` / `Markdown`)**
-   - *Scope*: Minimal CLI querying `TimeFlooCore` directly (summary by day/project/app, saved filter evaluation, rule dry-run audit, export to file) plus configurable data-retention pruning.
-   - *Verify*: Automated CLI tests validate exported `CSV`/`JSON`/`Markdown` output on fixture SQLite DBs.
+   - *Scope*: Minimal CLI querying `TimeFlooCore` directly (summary by day/project/app, saved filter evaluation, rule dry-run audit, export to file), local tracking policy commands (`pause`, `resume`, `status`, and `blocklist`), plus configurable data-retention pruning.
+   - *Verify*: Automated CLI tests validate exported `CSV`/`JSON`/`Markdown` output on fixture SQLite DBs and verify `pause`, `resume`, `status`, and `blocklist` policy updates.
 8. **macOS Menu-Bar & Main Window UI Shell**
-   - *Scope*: Lightweight `SwiftUI` + `AppKit` shell (`LSUIElement` menu-bar toggle + main window): Today timeline, Daily/Weekly summary, Manual timer (start/stop/edit), Project & Rule editor with dry-run preview, and Export/Retention settings.
+   - *Scope*: Lightweight `SwiftUI` + `AppKit` shell (`LSUIElement` menu-bar toggle with pause/resume control and duration presets + main window): Today timeline, Daily/Weekly summary, Manual timer (start/stop/edit), Project & Rule editor with dry-run preview, local blocklist settings, and Export/Retention settings.
    - *Verify*: `swift build -j 4` / app build succeeds with no `RxSwift`/`GRPC`/`Sentry` dependencies and 0 onboarding TCC prompts.
 
 ### Phase 2 — Workflow Polish, Isolation & Ungated Local MCP
 - [ ] Non-modal **"What did you do while away?"** prompt on idle/lock return with coalescing thresholds.
-- [ ] Opt-in browser **hostname** `DetailExtractor` (static timeout-guarded script bridge; transient in-memory read documented honestly; graceful no-op when denied; handle incognito/Private caveats).
+- [ ] Opt-in browser **hostname** `DetailExtractor` (static timeout-guarded script bridge; transient in-memory read documented honestly; graceful no-op when denied; handle incognito/Private caveats; when denied or returning no hostname, `blockedDomains` rules fail closed only for matching `blockedAppIdentifiers` and otherwise leave app-level tracking intact).
 - [ ] Optional **XPC helper isolation** for `DetailExtractor` calls so hung/crashing target apps never stall the tracker daemon.
 - [ ] Calendar (`EventKit`) overlay & optional meeting/call detection (`CoreAudio` / `CoreMediaIO` / power assertions).
 - [ ] **Ungated local read-only MCP server** on `127.0.0.1` with explicit client approval, sharing the exact CLI query layer (full parity: activities, projects, rules, saved filters, summaries, and file exports).

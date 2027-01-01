@@ -1,0 +1,92 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/lovgeb/TimeFloo/blob/main/schema/v1/tracking-policy.schema.json",
+  "title": "TimeFloo Local Tracking Policy (v1)",
+  "description": "Schema v1 contract for local-only tracking pause state (with optional auto-resume) and drop-at-capture app/domain blocklists. Enforced in memory prior to persistence so blocked activity never enters SQLite or cross-device exports.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "trackingState",
+    "pausedAt",
+    "resumeAt",
+    "blockedAppIdentifiers",
+    "blockedDomains"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": "1.0"
+    },
+    "trackingState": {
+      "type": "string",
+      "enum": ["active", "paused"],
+      "description": "Current local capture state. When paused, active AppActivity spans are closed and subsequent capture events are dropped until resumed."
+    },
+    "pausedAt": {
+      "type": ["string", "null"],
+      "format": "date-time",
+      "default": null,
+      "description": "ISO 8601 timestamp when tracking was paused; must be non-null when trackingState is 'paused' and null when 'active'."
+    },
+    "resumeAt": {
+      "type": ["string", "null"],
+      "format": "date-time",
+      "default": null,
+      "description": "Optional ISO 8601 timestamp for one-shot automatic resume (also checked on system wake). Null for indefinite pause or when trackingState is 'active'."
+    },
+    "blockedAppIdentifiers": {
+      "type": "array",
+      "uniqueItems": true,
+      "default": [],
+      "description": "App identifiers excluded via drop-at-capture (macOS/iOS bundleIdentifier or HarmonyOS bundleName/packageName). Matched exactly; blocked apps are never persisted.",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "blockedDomains": {
+      "type": "array",
+      "uniqueItems": true,
+      "default": [],
+      "description": "Normalized lowercase hostnames excluded via drop-at-capture (e.g. 'example.com'). Matched by exact hostname or subdomain suffix (e.g. 'sub.example.com'). Full URLs, schemes, paths, query strings, and wildcards are disallowed.",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 253,
+        "pattern": "^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)*[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$"
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "trackingState": { "const": "active" }
+        },
+        "required": ["trackingState"]
+      },
+      "then": {
+        "properties": {
+          "pausedAt": { "type": "null" },
+          "resumeAt": { "type": "null" }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "trackingState": { "const": "paused" }
+        },
+        "required": ["trackingState"]
+      },
+      "then": {
+        "properties": {
+          "pausedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      }
+    }
+  ]
+}

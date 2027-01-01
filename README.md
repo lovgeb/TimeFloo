@@ -14,7 +14,7 @@ Privacy-first, local-first screen & activity time tracker — starting with **ma
 ## Documentation & Contracts
 
 - [`PLAN.md`](PLAN.md) — Product positioning, **"How TimeFloo Surpasses Timing"** matrix, architecture diagram, and execution-ready milestone roadmap.
-- [`schema/v1/`](schema/v1/) — JSON Schema (Draft 2020-12) contracts for [`activity-session.schema.json`](schema/v1/activity-session.schema.json), [`daily-summary.schema.json`](schema/v1/daily-summary.schema.json), and [`import-batch.schema.json`](schema/v1/import-batch.schema.json).
+- [`schema/v1/`](schema/v1/) — JSON Schema (Draft 2020-12) contracts for [`activity-session.schema.json`](schema/v1/activity-session.schema.json), [`daily-summary.schema.json`](schema/v1/daily-summary.schema.json), [`import-batch.schema.json`](schema/v1/import-batch.schema.json), and [`tracking-policy.schema.json`](schema/v1/tracking-policy.schema.json).
 - [`docs/TIMING_REVERSE_ENGINEERING.md`](docs/TIMING_REVERSE_ENGINEERING.md) — Clean-room, read-only architectural and interoperability research notes on Timing.app.
 - [`docs/TIMING_UX_GAPS.md`](docs/TIMING_UX_GAPS.md) — Competitive gaps analysis and anti-patterns TimeFloo avoids.
 - [`docs/PLATFORM_FEASIBILITY.md`](docs/PLATFORM_FEASIBILITY.md) — API, permission, and privacy feasibility matrix across **macOS**, **iOS**, and **HarmonyOS**.
