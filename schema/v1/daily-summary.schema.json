@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/lovgeb/TimeFloo/blob/main/schema/v1/daily-summary.schema.json",
+  "$id": "https://raw.githubusercontent.com/lovgeb/TimeFloo/main/schema/v1/daily-summary.schema.json",
   "title": "TimeFloo Daily Usage Summary (v1)",
   "description": "Schema v1 contract for privacy-preserving daily usage totals per device, suitable for local reports, exports, iOS Shortcuts bridges, and screenshot OCR imports.",
   "type": "object",

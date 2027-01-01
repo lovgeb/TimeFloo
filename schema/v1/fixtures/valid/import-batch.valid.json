@@ -1,0 +1,97 @@
+{
+  "schemaVersion": "1.0",
+  "id": "batch-001",
+  "deviceID": "dev-ios-1",
+  "source": "shortcut",
+  "fileHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "importedAt": "2026-01-15T18:30:00Z",
+  "recordCount": 2,
+  "devices": [
+    {
+      "id": "dev-ios-1",
+      "globalID": "66666666-7777-8888-9999-aaaaaaaaaaaa",
+      "platform": "ios",
+      "displayName": "Test iPhone",
+      "lastSeenAt": "2026-01-15T18:25:00Z"
+    }
+  ],
+  "applications": [
+    {
+      "id": "app-safari-ios",
+      "platform": "ios",
+      "identifier": "com.apple.mobilesafari",
+      "displayName": "Safari",
+      "categoryHint": "browsing"
+    }
+  ],
+  "projects": [
+    {
+      "id": "proj-core",
+      "parentID": null,
+      "title": "TimeFloo Core",
+      "color": "#3366FF",
+      "sortOrder": 0,
+      "productivityScore": 2,
+      "ruleSpecJSON": "{\"identifier\":\"com.apple.mobilesafari\",\"hostname\":\"example.com\"}",
+      "rulePriority": 10
+    }
+  ],
+  "filters": [
+    {
+      "id": "flt-dev",
+      "parentID": null,
+      "title": "Development",
+      "filterSpecJSON": "{\"projectID\":\"proj-core\"}",
+      "sortOrder": 0
+    }
+  ],
+  "activities": [
+    {
+      "kind": "app_activity",
+      "id": "act-ios-001",
+      "deviceID": "dev-ios-1",
+      "applicationID": "app-safari-ios",
+      "domain": "example.com",
+      "title": null,
+      "path": null,
+      "projectID": "proj-core",
+      "startAt": "2026-01-15T12:00:00Z",
+      "endAt": "2026-01-15T12:15:00Z",
+      "source": "shortcut",
+      "isDeleted": false
+    }
+  ],
+  "dailySummaries": [
+    {
+      "schemaVersion": "1.0",
+      "date": "2026-01-15",
+      "timeZone": "UTC",
+      "device": {
+        "id": "dev-ios-1",
+        "globalID": "66666666-7777-8888-9999-aaaaaaaaaaaa",
+        "platform": "ios",
+        "displayName": "Test iPhone",
+        "lastSeenAt": "2026-01-15T18:25:00Z"
+      },
+      "source": "shortcut",
+      "totalDurationSeconds": 900,
+      "idleDurationSeconds": null,
+      "entries": [
+        {
+          "application": {
+            "id": "app-safari-ios",
+            "platform": "ios",
+            "identifier": "com.apple.mobilesafari",
+            "displayName": "Safari",
+            "categoryHint": "browsing"
+          },
+          "domain": "example.com",
+          "projectID": "proj-core",
+          "categoryHint": "browsing",
+          "durationSeconds": 900,
+          "sessionCount": 1
+        }
+      ]
+    }
+  ]
+}

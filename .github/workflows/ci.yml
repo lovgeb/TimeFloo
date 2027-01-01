@@ -1,0 +1,74 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  schema-validation:
+    name: Schema Validation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Install schema validation dependencies
+        run: |
+          python3 -m pip install --upgrade pip
+          python3 -m pip install "jsonschema>=4.23,<5"
+
+      - name: Validate JSON schemas and fixtures
+        run: python3 scripts/validate_schemas.py
+
+  swift-build-and-test:
+    name: Swift Build & Test
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Detect Package.swift
+        id: detect-package
+        run: |
+          if [ -f Package.swift ]; then
+            echo "has_package=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_package=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Skip notice when Package.swift is absent
+        if: steps.detect-package.outputs.has_package != 'true'
+        run: echo "Package.swift not found yet; skipping Swift build and test steps until Phase 1 lands."
+
+      - name: Cache SwiftPM build artifacts
+        if: steps.detect-package.outputs.has_package == 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .build
+            .swiftpm
+          key: ${{ runner.os }}-swiftpm-${{ hashFiles('Package.resolved', 'Package.swift') }}
+          restore-keys: |
+            ${{ runner.os }}-swiftpm-
+
+      - name: Build Swift package
+        if: steps.detect-package.outputs.has_package == 'true'
+        run: swift build -j 4
+
+      - name: Run Swift tests
+        if: steps.detect-package.outputs.has_package == 'true'
+        run: swift test -j 4

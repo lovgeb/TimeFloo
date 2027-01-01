@@ -1,0 +1,15 @@
+{
+  "schemaVersion": "1.0",
+  "date": "2026-01-15",
+  "timeZone": "UTC",
+  "device": {
+    "id": "dev-macos-1",
+    "globalID": "11111111-2222-3333-4444-555555555555",
+    "platform": "macos",
+    "displayName": "Work Mac",
+    "lastSeenAt": "2026-01-15T18:00:00Z"
+  },
+  "source": "unsupported_source",
+  "totalDurationSeconds": 3600,
+  "entries": []
+}
