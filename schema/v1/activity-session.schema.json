@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/lovgeb/TimeFloo/blob/main/schema/v1/activity-session.schema.json",
+  "$id": "https://raw.githubusercontent.com/lovgeb/TimeFloo/main/schema/v1/activity-session.schema.json",
   "title": "TimeFloo Activity Session & Normalized Core Entities (v1)",
   "description": "Schema v1 contract for normalized time-tracking entities: Device, Application, Project, Filter, AppActivity, and TaskActivity. Keeps domain, title, and path nullable; never requires full URLs or query strings.",
   "type": "object",

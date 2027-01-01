@@ -24,8 +24,8 @@ This repository (`lovgeb/TimeFloo`) is a **public, open-source** project. All hu
 ## 3. Code, Schema & PR Conventions
 
 - **Keep changes small, focused, and verifiable**: Prefer minimal diffs tied to one phase/milestone in [`PLAN.md`](PLAN.md).
-- **Schema first**: Cross-platform data contracts live in `schema/v1/`. Any change to normalized entities (`Device`, `Application`, `AppActivity`, `TaskActivity`, `Project`, `Filter`, `ImportBatch`) must keep JSON schemas valid (`python3 -m json.tool`) and document breaking changes.
-- **Swift discipline**: Keep `TimeFlooCore` pure and platform-agnostic (no `AppKit`/`SwiftUI` imports in core domain/storage/rule logic). Add unit tests for rule matching, idle coalescing, and idempotent `ImportBatch` deduplication.
+- **Schema first**: Cross-platform data contracts live in `schema/v1/` with valid/invalid fixtures under `schema/v1/fixtures/`. Any change to normalized entities (`Device`, `Application`, `AppActivity`, `TaskActivity`, `Project`, `Filter`, `ImportBatch`) must pass `python3 scripts/validate_schemas.py` (the same JSON syntax, Draft 2020-12 meta-schema, local `$ref`, and fixture check run in `.github/workflows/ci.yml`) and document breaking changes.
+- **Swift discipline**: Keep `TimeFlooCore` pure and platform-agnostic (no `AppKit`/`SwiftUI` imports in core domain/storage/rule logic). Add unit tests for rule matching, idle coalescing, and idempotent `ImportBatch` deduplication. Once `Package.swift` exists, verify changes locally with `swift build -j 4` and `swift test -j 4` to match the CI `swift-build-and-test` job.
 - **Fact vs. assumption**: Clearly label observed API/OS behavior versus inferred or planned behavior in docs and PR descriptions.
 
 ## 4. Git Safety Rules

@@ -21,12 +21,19 @@ Privacy-first, local-first screen & activity time tracker — starting with **ma
 - [`COMPLIANCE.md`](COMPLIANCE.md) — Independence statement, trademark disclaimers, clean-room boundaries, and public-repo hygiene rules.
 - [`AGENTS.md`](AGENTS.md) — Contributor and automated-agent conventions.
 
-## Schema Validation
+## Schema Validation & Local CI Checks
 
-Validate all `schema/v1/` JSON files locally:
+Install the Python validator dependency once (`python3 -m pip install "jsonschema>=4.23,<5"`), then run the same offline schema, cross-file `$ref`, and fixture harness executed by [`.github/workflows/ci.yml`](.github/workflows/ci.yml):
 
 ```bash
-for f in schema/v1/*.json; do python3 -m json.tool "$f" > /dev/null && echo "OK: $f"; done
+python3 scripts/validate_schemas.py
+```
+
+Once Phase 1 introduces `Package.swift`, run the matching Swift build and test checks locally on macOS:
+
+```bash
+swift build -j 4
+swift test -j 4
 ```
 
 ## Independence & Trademark Disclaimer
