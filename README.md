@@ -18,6 +18,7 @@ Privacy-first, local-first screen & activity time tracker — starting with **ma
 - [`docs/TIMING_REVERSE_ENGINEERING.md`](docs/TIMING_REVERSE_ENGINEERING.md) — Clean-room, read-only architectural and interoperability research notes on Timing.app.
 - [`docs/TIMING_UX_GAPS.md`](docs/TIMING_UX_GAPS.md) — Competitive gaps analysis and anti-patterns TimeFloo avoids.
 - [`docs/PLATFORM_FEASIBILITY.md`](docs/PLATFORM_FEASIBILITY.md) — API, permission, and privacy feasibility matrix across **macOS**, **iOS**, and **HarmonyOS**.
+- [`docs/ACCESSIBILITY_CONTRACT.md`](docs/ACCESSIBILITY_CONTRACT.md) — Shared WCAG 2.2 Level AA accessibility contract for exported HTML reports and native UI components.
 - [`COMPLIANCE.md`](COMPLIANCE.md) — Independence statement, trademark disclaimers, clean-room boundaries, and public-repo hygiene rules.
 - [`AGENTS.md`](AGENTS.md) — Contributor and automated-agent conventions.
 

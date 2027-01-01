@@ -28,6 +28,12 @@ This repository (`lovgeb/TimeFloo`) is a **public, open-source** project. All hu
 - **Swift discipline**: Keep `TimeFlooCore` pure and platform-agnostic (no `AppKit`/`SwiftUI` imports in core domain/storage/rule logic). Add unit tests for rule matching, idle coalescing, and idempotent `ImportBatch` deduplication.
 - **Fact vs. assumption**: Clearly label observed API/OS behavior versus inferred or planned behavior in docs and PR descriptions.
 
+### User-Facing Accessibility
+
+- **WCAG 2.2 Level AA contract**: Every PR that adds or modifies exported HTML reports or native UI surfaces (macOS SwiftUI/AppKit, iOS SwiftUI, HarmonyOS ArkUI) must comply with [`docs/ACCESSIBILITY_CONTRACT.md`](docs/ACCESSIBILITY_CONTRACT.md) and the corresponding milestone *Verify* clause in [`PLAN.md`](PLAN.md).
+- **Distinct from macOS `AXUIElement` tracking**: User-facing accessibility relies solely on standard HTML semantics and native platform UI accessibility APIs (SwiftUI / ArkUI) so TimeFloo's own outputs and UI work with keyboard navigation and screen readers. It **never** weakens Section 1's prohibition on default-on macOS `AXUIElement` TCC tracking permissions.
+- **Reuse shared accessible components**: Render all CLI and local MCP HTML reports through one headless HTML report template builder in pure-Swift `TimeFlooCore` (tested in `TimeFlooCoreTests`), and build native UI screens with shared accessible SwiftUI/ArkUI wrappers rather than ad-hoc per-view overrides.
+
 ## 4. Git Safety Rules
 
 - Never force push, rewrite shared history, push tags, or delete remote branches without explicit maintainer approval.
