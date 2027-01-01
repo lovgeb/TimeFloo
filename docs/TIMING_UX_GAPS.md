@@ -14,6 +14,7 @@ Before differentiating, TimeFloo should preserve the core workflows that make au
 4. **Idle/away-break recovery**: Prompting users to classify away time with coalescing thresholds, call awareness, and never-idle app exclusions.
 5. **Dry-run safety for batch changes**: Previewing rule audits and bulk activity reassignments before mutating history.
 6. **Local-first AI agent access (MCP)**: Exposing structured local queries with explicit client approval rather than forcing cloud uploads.
+7. **Pause/resume controls & do-not-track blocklist**: Providing quick pause/resume tracking (with optional auto-resume duration presets) and a local app/domain blocklist enforced via drop-at-capture so private sessions and excluded apps or domains never enter SQLite or exports.
 
 ---
 
