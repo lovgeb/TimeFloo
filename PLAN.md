@@ -97,8 +97,8 @@ Each task below is intentionally **small, self-contained, and verifiable** so au
    - *Scope*: `NSWorkspace.didActivateApplicationNotification`, active Space change, `NSWorkspace` sleep/wake, distributed lock/screensaver notifications, and `CGEventSource` / `IOPMCopyAssertionsByProcess` idle checks (zero tight polling).
    - *Verify*: Integration smoke test confirms event capture with 0 TCC dialogs and near-zero idle CPU.
 7. **Unified CLI & Local Export (`CSV` / `JSON` / `Markdown`)**
-   - *Scope*: Minimal CLI querying `TimeFlooCore` directly (summary by day/project/app, saved filter evaluation, rule dry-run audit, export to file) plus configurable data-retention pruning.
-   - *Verify*: Automated CLI tests validate exported `CSV`/`JSON`/`Markdown` output on fixture SQLite DBs.
+   - *Scope*: Minimal CLI querying `TimeFlooCore` directly (summary by day/project/app, saved filter evaluation, `billingStatus` filtering with project-default inheritance, billable duration and minor-unit amount rollups grouped by `currencyCode` without blending currencies, billing columns in `CSV`/`JSON`/`Markdown` exports, bulk `billingStatus` update with non-mutating dry-run preview before mutating SQLite, rule dry-run audit, export to file) plus configurable data-retention pruning.
+   - *Verify*: Automated CLI tests validate exported `CSV`/`JSON`/`Markdown` output (including per-currency billable totals) and non-mutating bulk billing status dry-run previews on fixture SQLite DBs.
 8. **macOS Menu-Bar & Main Window UI Shell**
    - *Scope*: Lightweight `SwiftUI` + `AppKit` shell (`LSUIElement` menu-bar toggle + main window): Today timeline, Daily/Weekly summary, Manual timer (start/stop/edit), Project & Rule editor with dry-run preview, and Export/Retention settings.
    - *Verify*: `swift build -j 4` / app build succeeds with no `RxSwift`/`GRPC`/`Sentry` dependencies and 0 onboarding TCC prompts.
