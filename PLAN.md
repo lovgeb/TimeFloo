@@ -96,14 +96,15 @@ Each task below is intentionally **small, self-contained, and verifiable** so au
 6. **Event-Driven macOS Tracker Daemon**
    - *Scope*: `NSWorkspace.didActivateApplicationNotification`, active Space change, `NSWorkspace` sleep/wake, distributed lock/screensaver notifications, and `CGEventSource` / `IOPMCopyAssertionsByProcess` idle checks (zero tight polling).
    - *Verify*: Integration smoke test confirms event capture with 0 TCC dialogs and near-zero idle CPU.
-7. **Unified CLI & Local Export (`CSV` / `JSON` / `Markdown`)**
-   - *Scope*: Minimal CLI querying `TimeFlooCore` directly (summary by day/project/app, saved filter evaluation, rule dry-run audit, export to file) plus configurable data-retention pruning.
-   - *Verify*: Automated CLI tests validate exported `CSV`/`JSON`/`Markdown` output on fixture SQLite DBs.
+7. **Unified CLI, Starter Templates, Timing Migration Importer & Local Export (`CSV` / `JSON` / `Markdown`)**
+   - *Scope*: Minimal CLI querying `TimeFlooCore` directly (summary by day/project/app, saved filter evaluation, rule dry-run audit, export to file), plus clean-room **Timing JSON/CSV export importer** (`source: "external_export"`, `originTool: "timing"`, default privacy sanitization, dry-run preview, idempotent `ImportBatch` deduplication) and **curated versioned starter template packs** (`templates list` / `templates init` with hierarchical projects, JSON rules, and saved filters) plus configurable data-retention pruning.
+   - *Verify*: Automated unit and CLI integration tests validate Timing JSON/CSV import, privacy sanitization, starter pack rule audits, and exported `CSV`/`JSON`/`Markdown` output on fixture SQLite DBs with 0 TCC prompts.
 8. **macOS Menu-Bar & Main Window UI Shell**
    - *Scope*: Lightweight `SwiftUI` + `AppKit` shell (`LSUIElement` menu-bar toggle + main window): Today timeline, Daily/Weekly summary, Manual timer (start/stop/edit), Project & Rule editor with dry-run preview, and Export/Retention settings.
    - *Verify*: `swift build -j 4` / app build succeeds with no `RxSwift`/`GRPC`/`Sentry` dependencies and 0 onboarding TCC prompts.
 
 ### Phase 2 — Workflow Polish, Isolation & Ungated Local MCP
+- [ ] Guided first-run macOS onboarding UI calling `TimeFlooCore`'s starter template catalog and clean-room Timing export importer (dry-run preview + commit with 0 TCC prompts).
 - [ ] Non-modal **"What did you do while away?"** prompt on idle/lock return with coalescing thresholds.
 - [ ] Opt-in browser **hostname** `DetailExtractor` (static timeout-guarded script bridge; transient in-memory read documented honestly; graceful no-op when denied; handle incognito/Private caveats).
 - [ ] Optional **XPC helper isolation** for `DetailExtractor` calls so hung/crashing target apps never stall the tracker daemon.

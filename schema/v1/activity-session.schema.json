@@ -15,7 +15,7 @@
     },
     "ActivitySource": {
       "type": "string",
-      "enum": ["native", "shortcut", "ocr", "manual", "biome"]
+      "enum": ["native", "shortcut", "ocr", "manual", "biome", "external_export"]
     },
     "Device": {
       "type": "object",
