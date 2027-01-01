@@ -88,8 +88,8 @@ Each task below is intentionally **small, self-contained, and verifiable** so au
    - *Scope*: Implement local SQLite store (`WAL` mode, `foreign_keys = ON`, migrations) for normalized entities + soft-delete flags + `ImportBatch` unique constraint on `(deviceID, source, fileHash)`.
    - *Verify*: Unit tests cover CRUD, WAL mode pragma check, and idempotent duplicate `ImportBatch` rejection.
 4. **JSON Rule Engine + Dry-Run & Dead-Rule Audit**
-   - *Scope*: Implement serializable rule AST (`identifier`, `hostname`, optional `title`), priority ordering, retroactive re-application preview (dry-run diff), and dead/shadowed rule detector.
-   - *Verify*: Unit tests cover match precedence, hostname-only normalization, dry-run non-mutation, and shadowed-rule reporting.
+   - *Scope*: Implement serializable rule AST (`identifier`, `hostname`, optional `title`), priority ordering, retroactive re-application preview (dry-run diff), and dead/shadowed rule detector. Retroactive rule runs must skip `AppActivity` records with `projectAssignmentSource` set to `"manual"` (including explicit manual unassignment where `projectID` is `null`) unless the user explicitly requests a forced overwrite, keep `ruleID` as `null` when `projectAssignmentSource` is `"manual"` or `"unassigned"`, and report skipped manual overrides and prior `ruleID` transitions alongside project changes in dry-run diffs.
+   - *Verify*: Unit tests cover match precedence, hostname-only normalization, dry-run non-mutation, skipped manual-override preservation (including manual `projectID == null`), `ruleID` transition reporting, and shadowed-rule reporting.
 5. **Idle Coalescing & Session Merger**
    - *Scope*: Pure logic to close/split `AppActivity` spans on idle, sleep, lock, and screensaver transitions, with configurable coalescing gap and never-idle app exclusion list.
    - *Verify*: Deterministic unit tests cover rapid app switches, short micro-breaks, lock/unlock, and never-idle exclusions.
