@@ -1,0 +1,34 @@
+# TimeFloo
+
+Privacy-first, local-first screen & activity time tracker — starting with **macOS**, designed from day one to extend cleanly to **iOS** and **HarmonyOS** via an open JSON schema contract.
+
+> **Status**: Planning & architecture phase. Schema v1 contracts are published; no application code yet.
+
+## Why TimeFloo?
+
+- **Local-first & zero telemetry**: Activity records stay in a local SQLite (`WAL` mode) database with no mandatory cloud account, no non-E2EE sync, and no third-party crash/analytics SDKs.
+- **Zero required sensitive permissions**: Core macOS tracking is event-driven (`NSWorkspace` notifications) and requires **no Full Disk Access** and **no default-on Accessibility** permission.
+- **Transparent & automatable**: Human-readable JSON rules with dry-run auditing, plus planned ungated local CLI and read-only MCP access (`127.0.0.1`) with full filter and export parity.
+- **Cross-platform by contract**: Separates core domain models and [`schema/v1/`](schema/v1/) ingestion envelopes from platform-specific collectors and importers.
+
+## Documentation & Contracts
+
+- [`PLAN.md`](PLAN.md) — Product positioning, **"How TimeFloo Surpasses Timing"** matrix, architecture diagram, and execution-ready milestone roadmap.
+- [`schema/v1/`](schema/v1/) — JSON Schema (Draft 2020-12) contracts for [`activity-session.schema.json`](schema/v1/activity-session.schema.json), [`daily-summary.schema.json`](schema/v1/daily-summary.schema.json), and [`import-batch.schema.json`](schema/v1/import-batch.schema.json).
+- [`docs/TIMING_REVERSE_ENGINEERING.md`](docs/TIMING_REVERSE_ENGINEERING.md) — Clean-room, read-only architectural and interoperability research notes on Timing.app.
+- [`docs/TIMING_UX_GAPS.md`](docs/TIMING_UX_GAPS.md) — Competitive gaps analysis and anti-patterns TimeFloo avoids.
+- [`docs/PLATFORM_FEASIBILITY.md`](docs/PLATFORM_FEASIBILITY.md) — API, permission, and privacy feasibility matrix across **macOS**, **iOS**, and **HarmonyOS**.
+- [`COMPLIANCE.md`](COMPLIANCE.md) — Independence statement, trademark disclaimers, clean-room boundaries, and public-repo hygiene rules.
+- [`AGENTS.md`](AGENTS.md) — Contributor and automated-agent conventions.
+
+## Schema Validation
+
+Validate all `schema/v1/` JSON files locally:
+
+```bash
+for f in schema/v1/*.json; do python3 -m json.tool "$f" > /dev/null && echo "OK: $f"; done
+```
+
+## Independence & Trademark Disclaimer
+
+TimeFloo is an independent open-source project licensed under the [MIT License](LICENSE). It is **not affiliated with, endorsed by, or derived from** Timing Software GmbH, Setapp Limited, Apple Inc., or Huawei Technologies Co., Ltd. See [`COMPLIANCE.md`](COMPLIANCE.md) for full clean-room and trademark details.

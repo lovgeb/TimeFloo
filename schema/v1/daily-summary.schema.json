@@ -1,0 +1,89 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/lovgeb/TimeFloo/blob/main/schema/v1/daily-summary.schema.json",
+  "title": "TimeFloo Daily Usage Summary (v1)",
+  "description": "Schema v1 contract for privacy-preserving daily usage totals per device, suitable for local reports, exports, iOS Shortcuts bridges, and screenshot OCR imports.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "date",
+    "timeZone",
+    "device",
+    "source",
+    "totalDurationSeconds",
+    "entries"
+  ],
+  "properties": {
+    "schemaVersion": { "const": "1.0" },
+    "date": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+      "description": "Local calendar date in ISO 8601 format (YYYY-MM-DD)."
+    },
+    "timeZone": {
+      "type": "string",
+      "minLength": 1,
+      "description": "IANA time zone identifier (e.g. 'UTC', 'America/Los_Angeles')."
+    },
+    "device": {
+      "$ref": "activity-session.schema.json#/$defs/Device"
+    },
+    "source": {
+      "$ref": "activity-session.schema.json#/$defs/ActivitySource"
+    },
+    "totalDurationSeconds": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "idleDurationSeconds": {
+      "type": ["integer", "null"],
+      "minimum": 0,
+      "default": null
+    },
+    "entries": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/DailyEntry"
+      }
+    }
+  },
+  "$defs": {
+    "DailyEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["durationSeconds"],
+      "properties": {
+        "application": {
+          "anyOf": [
+            { "$ref": "activity-session.schema.json#/$defs/Application" },
+            { "type": "null" }
+          ],
+          "default": null
+        },
+        "domain": {
+          "type": ["string", "null"],
+          "default": null,
+          "description": "Optional hostname only (never a full URL or query string)."
+        },
+        "projectID": {
+          "type": ["string", "null"],
+          "default": null
+        },
+        "categoryHint": {
+          "type": ["string", "null"],
+          "default": null
+        },
+        "durationSeconds": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "sessionCount": {
+          "type": ["integer", "null"],
+          "minimum": 0,
+          "default": null
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,120 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/lovgeb/TimeFloo/blob/main/schema/v1/activity-session.schema.json",
+  "title": "TimeFloo Activity Session & Normalized Core Entities (v1)",
+  "description": "Schema v1 contract for normalized time-tracking entities: Device, Application, Project, Filter, AppActivity, and TaskActivity. Keeps domain, title, and path nullable; never requires full URLs or query strings.",
+  "type": "object",
+  "oneOf": [
+    { "$ref": "#/$defs/AppActivity" },
+    { "$ref": "#/$defs/TaskActivity" }
+  ],
+  "$defs": {
+    "Platform": {
+      "type": "string",
+      "enum": ["macos", "ios", "harmonyos"]
+    },
+    "ActivitySource": {
+      "type": "string",
+      "enum": ["native", "shortcut", "ocr", "manual", "biome"]
+    },
+    "Device": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "globalID", "platform", "displayName", "lastSeenAt"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "globalID": { "type": "string", "minLength": 1, "description": "Stable cross-device UUID." },
+        "platform": { "$ref": "#/$defs/Platform" },
+        "displayName": { "type": "string", "minLength": 1 },
+        "lastSeenAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "Application": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "platform", "identifier", "displayName"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "platform": { "$ref": "#/$defs/Platform" },
+        "identifier": { "type": "string", "minLength": 1, "description": "macOS/iOS bundleIdentifier or HarmonyOS bundleName/packageName." },
+        "displayName": { "type": "string", "minLength": 1 },
+        "categoryHint": { "type": ["string", "null"], "default": null }
+      }
+    },
+    "Project": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "title", "sortOrder", "productivityScore", "rulePriority"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "parentID": { "type": ["string", "null"], "default": null },
+        "title": { "type": "string", "minLength": 1 },
+        "color": { "type": ["string", "null"], "pattern": "^#[0-9A-Fa-f]{6}$", "default": null },
+        "sortOrder": { "type": "integer", "minimum": 0 },
+        "productivityScore": { "type": "integer", "minimum": -2, "maximum": 2 },
+        "ruleSpecJSON": { "type": ["string", "null"], "default": null, "description": "Serialized rule predicate matching identifier, hostname, or optional title." },
+        "rulePriority": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "Filter": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "title", "filterSpecJSON", "sortOrder"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "parentID": { "type": ["string", "null"], "default": null },
+        "title": { "type": "string", "minLength": 1 },
+        "filterSpecJSON": { "type": "string", "minLength": 2, "description": "Serialized query predicate for saved timeline/report filters." },
+        "sortOrder": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "AppActivity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "id", "deviceID", "applicationID", "startAt", "endAt", "source", "isDeleted"],
+      "properties": {
+        "kind": { "const": "app_activity" },
+        "id": { "type": "string", "minLength": 1 },
+        "deviceID": { "type": "string", "minLength": 1 },
+        "applicationID": { "type": "string", "minLength": 1 },
+        "domain": {
+          "type": ["string", "null"],
+          "default": null,
+          "description": "Hostname only (e.g. 'example.com'). Full URLs and query strings must not be stored in default mode."
+        },
+        "title": {
+          "type": ["string", "null"],
+          "default": null,
+          "description": "Optional window title; null by default unless user explicitly opts in."
+        },
+        "path": {
+          "type": ["string", "null"],
+          "default": null,
+          "description": "Optional document path; null by default unless user explicitly opts in."
+        },
+        "projectID": { "type": ["string", "null"], "default": null },
+        "startAt": { "type": "string", "format": "date-time" },
+        "endAt": { "type": "string", "format": "date-time" },
+        "source": { "$ref": "#/$defs/ActivitySource" },
+        "isDeleted": { "type": "boolean", "default": false }
+      }
+    },
+    "TaskActivity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "id", "title", "startAt", "endAt", "source", "isDeleted"],
+      "properties": {
+        "kind": { "const": "task_activity" },
+        "id": { "type": "string", "minLength": 1 },
+        "deviceID": { "type": ["string", "null"], "default": null },
+        "projectID": { "type": ["string", "null"], "default": null },
+        "title": { "type": "string", "minLength": 1 },
+        "notes": { "type": ["string", "null"], "default": null },
+        "startAt": { "type": "string", "format": "date-time" },
+        "endAt": { "type": "string", "format": "date-time" },
+        "source": { "$ref": "#/$defs/ActivitySource" },
+        "isDeleted": { "type": "boolean", "default": false }
+      }
+    }
+  }
+}

@@ -1,0 +1,132 @@
+# TimeFloo — Work Plan & Cross-Platform Architecture
+
+> Independent, open-source, local-first activity & screen-time tracker — starting with **macOS**, with a normalized `schema/v1/` contract designed for **iOS** and **HarmonyOS** ingestion. See [COMPLIANCE.md](COMPLIANCE.md) for independence, trademark, and clean-room boundaries.
+
+## 1. Product Positioning & Non-Negotiables
+
+- **Core value**: Automatic, effortless activity tracking inspired by clean timeline workflows (projects/rules, away-return prompts, manual timers, local exports, local MCP), **without** invasive defaults, third-party telemetry, or non-E2EE cloud sync.
+- **Privacy defaults**:
+  - Local-first storage (`SQLite` WAL mode).
+  - Full URLs, query parameters, window titles, and document paths are **off by default** (and if ever offered via opt-in, clearly separated from core tracking with honest consent copy — never claim "never read" if transiently inspected in memory).
+  - Zero third-party crash/analytics SDKs and zero mandatory cloud accounts or cloud LLM summarization.
+- **Multi-platform reality** (see [docs/PLATFORM_FEASIBILITY.md](docs/PLATFORM_FEASIBILITY.md)):
+  - **macOS** can capture real-time app/idle/opted-in-domain timelines directly with zero sensitive TCC prompts.
+  - **iOS** and **HarmonyOS** restrict third-party apps from reading system-wide usage of other apps without privileged entitlements. TimeFloo separates **Core Domain + Ingestion Schema** (`schema/v1/`) from **Platform Collectors** and treats user-controlled imports (Shortcuts JSON, on-device screenshot OCR, manual timers) as first-class data sources.
+
+## 2. How TimeFloo Surpasses Timing
+
+Clean-room findings from [docs/TIMING_REVERSE_ENGINEERING.md](docs/TIMING_REVERSE_ENGINEERING.md) and [docs/TIMING_UX_GAPS.md](docs/TIMING_UX_GAPS.md) identify eight concrete dimensions where TimeFloo improves on Timing.app (2027.1, build 616).
+
+| Dimension | Timing.app Limitation (Observed / Inferred) | TimeFloo Advantage | Verification Signal |
+|---|---|---|---|
+| **Tracking engine** | *Observed*: `NSWorkspace.didActivateApplicationNotification` is not imported; *inferred*: timer-driven `frontmostApplication` polling plus Space-change triggers. | Pure **event-driven** observer (`didActivateApplicationNotification` + active Space + lock/sleep/wake) with zero idle polling loops. | Near-zero idle CPU wakeups; app-switch capture latency <100 ms. |
+| **OS permission friction** | *Observed*: relies on `AXUIElement` (and `CGWindowListCopyWindowInfo` fallback). On macOS 27.3, Accessibility is renamed *"System & App Protection Override"* with a heavy warning sheet and persistent blue menu-bar indicator. | **Zero required permissions** for core app-time tracking. Accessibility title/path extraction is strictly opt-in, off by default, and excluded from onboarding. | First-run onboarding completes with 0 TCC dialogs. |
+| **Privacy, sync & AI** | *Observed*: ships `Sentry.framework` (8.4 MB) across processes; non-E2EE gRPC sync (`web.timingapp.com`); AI summaries require a sync account and reference `api.openai.com` / `app.openpipe.ai`. | **Zero third-party telemetry** (no Sentry/analytics SDK), **no mandatory cloud account**. Optional sync must be **E2EE-only**. AI workflows run via local/BYOK or opt-in local MCP. | Zero outbound network traffic by default; no crash/telemetry SDK linked. |
+| **Footprint & stack** | *Observed*: ~155 MB bundle combining `RxSwift`/`RxCocoa`/`RxRelay`, `GRPC`, `SwiftProtobuf`, `swift-nio`, `Sentry`, `WebKit`, `Appscript`, and `TimingLegacy`. | Lean native Swift (`Swift Concurrency` + `Observation` + SQLite WAL) with a pure, platform-agnostic `TimeFlooCore` package and minimal menu-bar daemon. | Headless `TimeFlooCore` builds with zero `AppKit`/`SwiftUI` imports; small app target. |
+| **Rule transparency & audit** | *Observed*: rule and filter predicates are stored as opaque binary `BLOB`s. | **Human-readable, JSON-serializable rule AST** (version-controllable, import/exportable) with built-in deterministic **dry-run diff** and **dead/shadowed rule diagnostics**. | Rules round-trip cleanly through JSON; unit tests verify precedence and dead-rule detection. |
+| **Local MCP & CLI parity** | *Observed*: local Streamable HTTP MCP (`127.0.0.1:8463/mcp`) and cloud MCP are gated behind a paid tier and **omit report export and saved filter tools**. | **Free, ungated local MCP + CLI** sharing one query layer with full parity: activities, projects, rules, saved filters, summaries, and file exports (`CSV`/`JSON`/`Markdown`/`HTML`). | CLI and MCP expose identical filter and export operations with zero subscription gates. |
+| **Browser tracking resilience** | *Observed*: relies on per-app `Appscript` AppleEvent bridges; no companion browser extension; Firefox has no dedicated AppleEvent extractor (*inferred* AX fallback). | Modular `DetailExtractor` protocol with honest degradation: core tracking works identically when extractors are disabled/denied, with room for an optional companion extension later. | Disabling or denying browser extraction leaves app-level timeline tracking unaffected. |
+| **Cross-platform ingestion** | *Observed*: mobile history relies on fragile Apple Biome `SEGB v2` / legacy SQLite parsing (hours of lag, no mobile Safari URLs, short retention). | Open, documented **[`schema/v1/`](schema/v1/) import contract** supporting native macOS, iOS, and HarmonyOS `ImportBatch` ingestion alongside optional best-effort OS imports. | Multi-device `ImportBatch` JSON validates against `schema/v1/` and deduplicates idempotently. |
+
+## 3. Target Architecture
+
+```mermaid
+flowchart TB
+  subgraph Collectors["Platform Collectors & Importers"]
+    MAC["macOS Native Collector\n(NSWorkspace notifications, CGEventSource,\nIOPMCopyAssertionsByProcess, opt-in hostnames)"]
+    IOS_IMP["iOS Bridge\n(Shortcuts JSON / Vision OCR /\nOptional DeviceActivityReport tab)"]
+    HOS_IMP["HarmonyOS Bridge\n(usageStatistics if eligible /\nScreenshot OCR / Manual timers)"]
+    MANUAL["Manual Timers & Away Prompts\n(All Platforms)"]
+  end
+
+  subgraph Core["TimeFlooCore (Pure Swift, Platform-Agnostic)"]
+    DTO["Normalized Contracts (schema/v1/)\n(ActivitySession, DailyUsageSummary, ImportBatch)"]
+    RULE["Project Hierarchy & JSON Rule Engine\n(Dry-run diff + Dead/shadowed rule audit)"]
+    DB["Local SQLite (WAL)\nDevice, Application, AppActivity,\nTaskActivity, Project, Filter, ImportBatch"]
+    EXP["Unified Query, Export & Local Interfaces\n(CSV, JSON, Markdown, HTML, CLI, 127.0.0.1 MCP)"]
+  end
+
+  MAC --> DTO
+  IOS_IMP --> DTO
+  HOS_IMP --> DTO
+  MANUAL --> DTO
+  DTO --> RULE
+  RULE --> DB
+  DB --> EXP
+```
+
+### Normalized Core Schema ([`schema/v1/`](schema/v1/))
+
+All cross-platform entities are defined as JSON Schema (Draft 2020-12) contracts under [`schema/v1/`](schema/v1/):
+
+- [`activity-session.schema.json`](schema/v1/activity-session.schema.json) — `Device`, `Application`, `Project`, `Filter`, `AppActivity`, and `TaskActivity`.
+- [`daily-summary.schema.json`](schema/v1/daily-summary.schema.json) — `DailyUsageSummary` and `DailyEntry` for privacy-preserving daily totals and OCR/Shortcut imports.
+- [`import-batch.schema.json`](schema/v1/import-batch.schema.json) — `ImportBatch` envelope keyed on `(deviceID, source, fileHash)` (SHA-256) for idempotent re-imports.
+
+> **Privacy invariant**: `domain`, `title`, and `path` remain nullable; default macOS tracking stores only `applicationID` (plus optional hostname-only `domain` when opted in). Full URLs and query strings are never persisted in default mode.
+
+## 4. Execution-Ready Milestone Roadmap (Stitch Loop Friendly)
+
+Each task below is intentionally **small, self-contained, and verifiable** so automated loops (e.g., Stitch Loop) or human contributors can ship one PR per item.
+
+### Phase 0 — Decisions, Compliance & Schema Contract
+- [x] Initialize repository, MIT `LICENSE`, `COMPLIANCE.md`, `AGENTS.md`, and `.gitignore`.
+- [x] Publish clean-room research ([docs/TIMING_REVERSE_ENGINEERING.md](docs/TIMING_REVERSE_ENGINEERING.md)), gap synthesis ([docs/TIMING_UX_GAPS.md](docs/TIMING_UX_GAPS.md)), and multi-platform feasibility ([docs/PLATFORM_FEASIBILITY.md](docs/PLATFORM_FEASIBILITY.md)).
+- [x] Lock initial JSON Schema contracts in [`schema/v1/`](schema/v1/) (validated with `python3 -m json.tool`).
+- [ ] Confirm primary stack & distribution defaults:
+  - **Recommended**: Pure Swift `TimeFlooCore` package + `SwiftUI`/`AppKit` macOS direct-release app (non-sandboxed Hardened Runtime), consuming `schema/v1/` for future iOS (SwiftUI) and HarmonyOS (ArkTS) companions.
+  - **Sync decision**: User-controlled local folder / WebDAV / Syncthing (cross-platform including HarmonyOS) vs. optional iCloud Drive (Apple-only). Any remote sync must be E2EE-only.
+
+### Phase 1 — `TimeFlooCore` & macOS MVP (Zero Required TCC)
+1. **Swift Package Skeleton (`TimeFlooCore`)**
+   - *Scope*: Add `Package.swift` with pure `TimeFlooCore` library target (zero `AppKit`/`SwiftUI` imports) and `TimeFlooCoreTests`.
+   - *Verify*: `swift test -j 4` passes on macOS.
+2. **Domain Models & `schema/v1/` Codable Parity**
+   - *Scope*: Implement `Codable` Swift structs for `Device`, `Application`, `Project`, `Filter`, `AppActivity`, `TaskActivity`, `DailyUsageSummary`, and `ImportBatch`.
+   - *Verify*: Round-trip unit tests decode/encode fixture JSON matching `schema/v1/*.schema.json`.
+3. **SQLite WAL Store**
+   - *Scope*: Implement local SQLite store (`WAL` mode, `foreign_keys = ON`, migrations) for normalized entities + soft-delete flags + `ImportBatch` unique constraint on `(deviceID, source, fileHash)`.
+   - *Verify*: Unit tests cover CRUD, WAL mode pragma check, and idempotent duplicate `ImportBatch` rejection.
+4. **JSON Rule Engine + Dry-Run & Dead-Rule Audit**
+   - *Scope*: Implement serializable rule AST (`identifier`, `hostname`, optional `title`), priority ordering, retroactive re-application preview (dry-run diff), and dead/shadowed rule detector.
+   - *Verify*: Unit tests cover match precedence, hostname-only normalization, dry-run non-mutation, and shadowed-rule reporting.
+5. **Idle Coalescing & Session Merger**
+   - *Scope*: Pure logic to close/split `AppActivity` spans on idle, sleep, lock, and screensaver transitions, with configurable coalescing gap and never-idle app exclusion list.
+   - *Verify*: Deterministic unit tests cover rapid app switches, short micro-breaks, lock/unlock, and never-idle exclusions.
+6. **Event-Driven macOS Tracker Daemon**
+   - *Scope*: `NSWorkspace.didActivateApplicationNotification`, active Space change, `NSWorkspace` sleep/wake, distributed lock/screensaver notifications, and `CGEventSource` / `IOPMCopyAssertionsByProcess` idle checks (zero tight polling).
+   - *Verify*: Integration smoke test confirms event capture with 0 TCC dialogs and near-zero idle CPU.
+7. **Unified CLI & Local Export (`CSV` / `JSON` / `Markdown`)**
+   - *Scope*: Minimal CLI querying `TimeFlooCore` directly (summary by day/project/app, saved filter evaluation, rule dry-run audit, export to file) plus configurable data-retention pruning.
+   - *Verify*: Automated CLI tests validate exported `CSV`/`JSON`/`Markdown` output on fixture SQLite DBs.
+8. **macOS Menu-Bar & Main Window UI Shell**
+   - *Scope*: Lightweight `SwiftUI` + `AppKit` shell (`LSUIElement` menu-bar toggle + main window): Today timeline, Daily/Weekly summary, Manual timer (start/stop/edit), Project & Rule editor with dry-run preview, and Export/Retention settings.
+   - *Verify*: `swift build -j 4` / app build succeeds with no `RxSwift`/`GRPC`/`Sentry` dependencies and 0 onboarding TCC prompts.
+
+### Phase 2 — Workflow Polish, Isolation & Ungated Local MCP
+- [ ] Non-modal **"What did you do while away?"** prompt on idle/lock return with coalescing thresholds.
+- [ ] Opt-in browser **hostname** `DetailExtractor` (static timeout-guarded script bridge; transient in-memory read documented honestly; graceful no-op when denied; handle incognito/Private caveats).
+- [ ] Optional **XPC helper isolation** for `DetailExtractor` calls so hung/crashing target apps never stall the tracker daemon.
+- [ ] Calendar (`EventKit`) overlay & optional meeting/call detection (`CoreAudio` / `CoreMediaIO` / power assertions).
+- [ ] **Ungated local read-only MCP server** on `127.0.0.1` with explicit client approval, sharing the exact CLI query layer (full parity: activities, projects, rules, saved filters, summaries, and file exports).
+- [ ] Optional AppleScript dictionary (`.sdef`), `timefloo://` URL scheme, and App Intents / Focus Filter support.
+- [ ] *Strictly optional & off by default*: opt-in `AXUIElement` window-title / document-path extractor with clear warning copy about macOS 27.3's *"System & App Protection Override"* sheet.
+
+### Phase 3 — iOS Extension & Cross-Device Merge
+- [ ] Document and test an **iOS Shortcuts** daily JSON export template targeting [`schema/v1/import-batch.schema.json`](schema/v1/import-batch.schema.json) (verify stock *"Get App & Website Activity"* action on a real iOS device).
+- [ ] Build macOS **Import Pipeline** with idempotent `ImportBatch` deduplication for Shortcuts JSON drops and on-device **Vision OCR** parsing of iOS Screen Time screenshots.
+- [ ] Evaluate optional **iOS Companion App** (manual timers, project tagging, sync, optional display-only `DeviceActivityReport` tab — note raw extraction is unavailable outside EU DMA).
+
+### Phase 4 — HarmonyOS Extension
+- [ ] Verify target HarmonyOS distribution channel and `@ohos.resourceschedule.usageStatistics` eligibility (`ohos.permission.BUNDLE_ACTIVE_INFO` `system_basic` restriction) on a real HarmonyOS NEXT device/SDK.
+- [ ] Build HarmonyOS companion (ArkTS / ArkUI) consuming [`schema/v1/`](schema/v1/): manual timers, project quick-switch, screenshot OCR import fallback, and user-controlled sync (WebDAV / LAN / encrypted file export).
+
+### Phase 5 — Optional Experimental Sources (Never Core Dependencies)
+- [ ] Re-evaluate opt-in macOS Biome `SEGB v2` folder-grant importer **only** if users explicitly request retrospective pre-install history (high OS-breakage risk).
+
+## 5. Explicitly Out of Scope (No-Go)
+
+- Relying on native macOS `DeviceActivity` / `FamilyControls` / `ManagedSettings` for custom charts (unavailable on macOS through SDK 27.3).
+- Requiring Full Disk Access (`knowledgeC.db`, `Biome`, `RMAdminStore-*.sqlite`, or browser `History.db`) for core functionality.
+- Reading browser `History.db` directly (persists full URLs, query parameters, and titles).
+- Mandatory cloud accounts, non-E2EE sync servers, third-party crash/analytics SDKs, or cloud LLM summarization of user activity data.

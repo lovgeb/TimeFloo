@@ -1,0 +1,27 @@
+# OS metadata
+.DS_Store
+
+# Local agent skill symlinks (machine-specific paths)
+.agents/
+
+# Environment & secrets
+.env
+.env.*
+
+# Local databases & user data
+*.sqlite
+*.sqlite*
+*.db
+*.db*
+
+# Build & packaging outputs
+.build/
+.swiftpm/
+DerivedData/
+build/
+dist/
+*.xcodeproj/
+*.xcworkspace/
+*.dSYM/
+*.dmg
+*.zip

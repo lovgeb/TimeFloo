@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/lovgeb/TimeFloo/blob/main/schema/v1/import-batch.schema.json",
+  "title": "TimeFloo Import Batch (v1)",
+  "description": "Schema v1 contract for idempotent ingestion of external exports (iOS Shortcuts JSON, on-device Vision OCR, HarmonyOS exports, or manual backups). Deduplication is keyed on (deviceID, source, fileHash).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "id",
+    "deviceID",
+    "source",
+    "fileHash",
+    "importedAt",
+    "recordCount"
+  ],
+  "properties": {
+    "schemaVersion": { "const": "1.0" },
+    "id": { "type": "string", "minLength": 1 },
+    "deviceID": { "type": "string", "minLength": 1 },
+    "source": {
+      "$ref": "activity-session.schema.json#/$defs/ActivitySource"
+    },
+    "fileHash": {
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{64}$",
+      "description": "Lowercase or uppercase SHA-256 hex digest of the source payload for idempotent deduplication."
+    },
+    "importedAt": { "type": "string", "format": "date-time" },
+    "recordCount": { "type": "integer", "minimum": 0 },
+    "devices": {
+      "type": "array",
+      "items": { "$ref": "activity-session.schema.json#/$defs/Device" },
+      "default": []
+    },
+    "applications": {
+      "type": "array",
+      "items": { "$ref": "activity-session.schema.json#/$defs/Application" },
+      "default": []
+    },
+    "projects": {
+      "type": "array",
+      "items": { "$ref": "activity-session.schema.json#/$defs/Project" },
+      "default": []
+    },
+    "filters": {
+      "type": "array",
+      "items": { "$ref": "activity-session.schema.json#/$defs/Filter" },
+      "default": []
+    },
+    "activities": {
+      "type": "array",
+      "items": { "$ref": "activity-session.schema.json" },
+      "default": []
+    },
+    "dailySummaries": {
+      "type": "array",
+      "items": { "$ref": "daily-summary.schema.json" },
+      "default": []
+    }
+  }
+}
