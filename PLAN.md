@@ -82,17 +82,17 @@ Each task below is intentionally **small, self-contained, and verifiable** so au
    - *Scope*: Add `Package.swift` with pure `TimeFlooCore` library target (zero `AppKit`/`SwiftUI` imports) and `TimeFlooCoreTests`.
    - *Verify*: `swift test -j 4` passes on macOS.
 2. **Domain Models & `schema/v1/` Codable Parity**
-   - *Scope*: Implement `Codable` Swift structs for `Device`, `Application`, `Project`, `Filter`, `AppActivity`, `TaskActivity`, `DailyUsageSummary`, and `ImportBatch`.
-   - *Verify*: Round-trip unit tests decode/encode fixture JSON matching `schema/v1/*.schema.json`.
+   - *Scope*: Implement `Codable` Swift structs for `Device`, `Application`, `Project`, `Filter`, `AppActivity`, `TaskActivity`, `DailyUsageSummary`, and `ImportBatch`, with nullable `endAt` (`Date?`) on `AppActivity` and `TaskActivity` that explicitly serializes `"endAt": null` for open sessions and running timers.
+   - *Verify*: Round-trip unit tests decode/encode fixture JSON matching `schema/v1/*.schema.json`, including active (`endAt: null`) and completed (`endAt` ISO-8601) records.
 3. **SQLite WAL Store**
-   - *Scope*: Implement local SQLite store (`WAL` mode, `foreign_keys = ON`, migrations) for normalized entities + soft-delete flags + `ImportBatch` unique constraint on `(deviceID, source, fileHash)`.
-   - *Verify*: Unit tests cover CRUD, WAL mode pragma check, and idempotent duplicate `ImportBatch` rejection.
+   - *Scope*: Implement local SQLite store (`WAL` mode, `foreign_keys = ON`, migrations) for normalized entities + soft-delete flags + `ImportBatch` unique constraint on `(deviceID, source, fileHash)`. Use nullable `end_at` columns on `app_activity` and `task_activity` with partial unique constraints enforcing at most one non-deleted open `TaskActivity` (`WHERE end_at IS NULL AND is_deleted = 0`) and at most one non-deleted open `AppActivity` per `deviceID` (`WHERE end_at IS NULL AND is_deleted = 0`) to prevent duplicate running timers or sessions after crashes. Historical importers consuming `ImportBatch.activities` must reject or flag unexpected `endAt: null` rows so partial exports do not create orphaned active timers.
+   - *Verify*: Unit tests cover CRUD, WAL mode pragma check, partial unique constraint enforcement for active rows, rejection/flagging of `endAt: null` in historical `ImportBatch` imports, and idempotent duplicate `ImportBatch` rejection.
 4. **JSON Rule Engine + Dry-Run & Dead-Rule Audit**
    - *Scope*: Implement serializable rule AST (`identifier`, `hostname`, optional `title`), priority ordering, retroactive re-application preview (dry-run diff), and dead/shadowed rule detector.
    - *Verify*: Unit tests cover match precedence, hostname-only normalization, dry-run non-mutation, and shadowed-rule reporting.
 5. **Idle Coalescing & Session Merger**
-   - *Scope*: Pure logic to close/split `AppActivity` spans on idle, sleep, lock, and screensaver transitions, with configurable coalescing gap and never-idle app exclusion list.
-   - *Verify*: Deterministic unit tests cover rapid app switches, short micro-breaks, lock/unlock, and never-idle exclusions.
+   - *Scope*: Pure logic to close/split `AppActivity` spans on idle, sleep, lock, and screensaver transitions, with configurable coalescing gap and never-idle app exclusion list. Define startup crash recovery so the daemon closes stale open `AppActivity` rows (`end_at IS NULL`) at `Device.lastSeenAt` or the idle boundary while preserving an open `TaskActivity` manual timer for the UI and local MCP.
+   - *Verify*: Deterministic unit tests cover rapid app switches, short micro-breaks, lock/unlock, never-idle exclusions, and startup crash recovery (closing stale open `AppActivity` rows while preserving an open `TaskActivity` timer).
 6. **Event-Driven macOS Tracker Daemon**
    - *Scope*: `NSWorkspace.didActivateApplicationNotification`, active Space change, `NSWorkspace` sleep/wake, distributed lock/screensaver notifications, and `CGEventSource` / `IOPMCopyAssertionsByProcess` idle checks (zero tight polling).
    - *Verify*: Integration smoke test confirms event capture with 0 TCC dialogs and near-zero idle CPU.
@@ -100,7 +100,7 @@ Each task below is intentionally **small, self-contained, and verifiable** so au
    - *Scope*: Minimal CLI querying `TimeFlooCore` directly (summary by day/project/app, saved filter evaluation, rule dry-run audit, export to file) plus configurable data-retention pruning.
    - *Verify*: Automated CLI tests validate exported `CSV`/`JSON`/`Markdown` output on fixture SQLite DBs.
 8. **macOS Menu-Bar & Main Window UI Shell**
-   - *Scope*: Lightweight `SwiftUI` + `AppKit` shell (`LSUIElement` menu-bar toggle + main window): Today timeline, Daily/Weekly summary, Manual timer (start/stop/edit), Project & Rule editor with dry-run preview, and Export/Retention settings.
+   - *Scope*: Lightweight `SwiftUI` + `AppKit` shell (`LSUIElement` menu-bar toggle + main window): Today timeline, Daily/Weekly summary, Manual timer (start/stop/edit backed by persisted `TaskActivity` with `endAt: null` so active timers survive restarts/crashes and stay consistent with Phase 2 local MCP), Project & Rule editor with dry-run preview, and Export/Retention settings.
    - *Verify*: `swift build -j 4` / app build succeeds with no `RxSwift`/`GRPC`/`Sentry` dependencies and 0 onboarding TCC prompts.
 
 ### Phase 2 — Workflow Polish, Isolation & Ungated Local MCP

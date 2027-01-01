@@ -51,7 +51,8 @@
     "activities": {
       "type": "array",
       "items": { "$ref": "activity-session.schema.json" },
-      "default": []
+      "default": [],
+      "description": "Historical AppActivity and TaskActivity records. Importers consuming historical batches must reject or flag unexpected endAt: null rows so partial exports do not leave orphaned open sessions or running timers."
     },
     "dailySummaries": {
       "type": "array",
