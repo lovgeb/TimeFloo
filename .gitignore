@@ -8,11 +8,29 @@
 .env
 .env.*
 
-# Local databases & user data
+# Certificates, private keys & provisioning profiles
+*.pem
+*.key
+*.p12
+*.p8
+*.cer
+*.crt
+*.mobileprovision
+*.provisionprofile
+
+# Scripting dictionaries & property list dumps
+# (Narrowly un-ignore future first-party TimeFloo assets with !path/to/file)
+*.sdef
+*.plist
+
+# Local databases, exported activity logs & user data
 *.sqlite
 *.sqlite*
 *.db
 *.db*
+*.log
+*activity*export*.csv
+*activity*export*.json
 
 # Build & packaging outputs
 .build/
