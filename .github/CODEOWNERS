@@ -1,0 +1,12 @@
+# Code owners for lovgeb/TimeFloo.
+# GitHub automatically requests review from matching owners on pull requests,
+# and .github/rulesets/main.json enforces code owner approval before merge.
+
+# Default owner for all repository files
+* @lovgeb
+
+# Cross-platform v1 JSON Schema contracts
+/schema/v1/ @lovgeb
+
+# Repository governance, rulesets, and GitHub configuration
+/.github/ @lovgeb
