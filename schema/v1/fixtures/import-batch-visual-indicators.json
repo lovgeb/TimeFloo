@@ -34,7 +34,7 @@
       "pattern": "diagonal",
       "sortOrder": 0,
       "productivityScore": 2,
-      "ruleSpecJSON": null,
+      "ruleSpec": null,
       "rulePriority": 10
     },
     {
@@ -46,7 +46,7 @@
       "pattern": "dots",
       "sortOrder": 1,
       "productivityScore": 1,
-      "ruleSpecJSON": null,
+      "ruleSpec": null,
       "rulePriority": 20
     },
     {
@@ -58,7 +58,7 @@
       "pattern": null,
       "sortOrder": 2,
       "productivityScore": 0,
-      "ruleSpecJSON": null,
+      "ruleSpec": null,
       "rulePriority": 30
     }
   ],

@@ -1,0 +1,15 @@
+{
+  "id": "filter-bad-date",
+  "parentID": null,
+  "title": "Invalid Date Range",
+  "sortOrder": 1,
+  "filterSpec": {
+    "schemaVersion": "1.0",
+    "predicate": {
+      "field": "dateRange",
+      "op": "absolute",
+      "start": "not-a-date",
+      "end": "2027-01-31"
+    }
+  }
+}

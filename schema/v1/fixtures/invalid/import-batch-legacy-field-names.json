@@ -1,0 +1,30 @@
+{
+  "schemaVersion": "1.0",
+  "id": "batch-legacy-fields",
+  "deviceID": "dev-mac-01",
+  "source": "native",
+  "fileHash": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+  "importedAt": "2027-01-01T18:00:00Z",
+  "recordCount": 2,
+  "projects": [
+    {
+      "id": "proj-legacy",
+      "parentID": null,
+      "title": "Legacy Project",
+      "color": null,
+      "sortOrder": 1,
+      "productivityScore": 0,
+      "rulePriority": 1,
+      "ruleSpecJSON": "{}"
+    }
+  ],
+  "filters": [
+    {
+      "id": "filter-legacy",
+      "parentID": null,
+      "title": "Legacy Filter",
+      "sortOrder": 1,
+      "filterSpecJSON": "{}"
+    }
+  ]
+}

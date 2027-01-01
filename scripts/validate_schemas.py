@@ -84,12 +84,40 @@ def _schema_stem(schema_path: Path) -> str:
     return schema_path.stem
 
 
-def _match_schema_for_fixture(fixture_path: Path, schema_stems: list[str]) -> str | None:
+def _match_schema_for_fixture(
+    fixture_path: Path, schema_stems: list[str]
+) -> tuple[str, str | None] | None:
     name = fixture_path.name
+    if "activity-session" in schema_stems:
+        if name.startswith("project-"):
+            return ("activity-session", "Project")
+        if name.startswith("filter-"):
+            return ("activity-session", "Filter")
     for stem in sorted(schema_stems, key=len, reverse=True):
-        if name.startswith(f"{stem}."):
-            return stem
+        if name.startswith(f"{stem}.") or name.startswith(f"{stem}-"):
+            return (stem, None)
     return None
+
+
+def _validator_for_target(
+    registry: Registry[Any],
+    schema_doc: dict[str, Any],
+    def_name: str | None,
+    format_checker: FormatChecker,
+) -> Draft202012Validator:
+    if def_name is None:
+        target_schema: dict[str, Any] = schema_doc
+    else:
+        schema_id = schema_doc.get("$id")
+        target_schema = {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$ref": f"{schema_id}#/$defs/{def_name}",
+        }
+    return Draft202012Validator(
+        target_schema,
+        registry=registry,
+        format_checker=format_checker,
+    )
 
 
 def validate_all(schema_dir: Path, fixtures_dir: Path) -> int:
@@ -191,25 +219,29 @@ def validate_all(schema_dir: Path, fixtures_dir: Path) -> int:
         covered_valid: set[str] = set()
         covered_invalid: set[str] = set()
 
+        def _mark_covered(target: set[str], stem: str, def_name: str | None) -> None:
+            target.add(stem)
+            if stem == "activity-session" and def_name in {"Project", "Filter"}:
+                if "predicate-ast" in schemas_by_stem:
+                    target.add("predicate-ast")
+
         for fixture_path in valid_files:
-            stem = _match_schema_for_fixture(fixture_path, schema_stems)
-            if stem is None:
+            match = _match_schema_for_fixture(fixture_path, schema_stems)
+            if match is None:
                 errors.append(
                     f"{fixture_path}: filename must start with one of "
-                    f"{', '.join(f'{s}.' for s in sorted(schema_stems))}"
+                    f"{', '.join(f'{s}.' for s in sorted(schema_stems))} "
+                    "or a project-/filter- prefix"
                 )
                 continue
+            stem, def_name = match
             payload, err = _load_json(fixture_path)
             if err is not None:
                 errors.append(err)
                 continue
 
             _, schema_doc = schemas_by_stem[stem]
-            validator = Draft202012Validator(
-                schema_doc,
-                registry=registry,
-                format_checker=format_checker,
-            )
+            validator = _validator_for_target(registry, schema_doc, def_name, format_checker)
             try:
                 validation_errors = sorted(
                     validator.iter_errors(payload), key=lambda e: list(e.path)
@@ -222,32 +254,31 @@ def validate_all(schema_dir: Path, fixtures_dir: Path) -> int:
                 for v_err in validation_errors:
                     loc = ".".join(str(p) for p in v_err.path) or "$"
                     errors.append(
-                        f"{fixture_path}: expected valid for {stem}.schema.json, "
+                        f"{fixture_path}: expected valid for {stem}.schema.json"
+                        f"{f'#/{def_name}' if def_name else ''}, "
                         f"failed at {loc}: {v_err.message}"
                     )
             else:
-                covered_valid.add(stem)
+                _mark_covered(covered_valid, stem, def_name)
                 print(f"OK (valid fixture -> {stem}.schema.json): {fixture_path}")
 
         for fixture_path in invalid_files:
-            stem = _match_schema_for_fixture(fixture_path, schema_stems)
-            if stem is None:
+            match = _match_schema_for_fixture(fixture_path, schema_stems)
+            if match is None:
                 errors.append(
                     f"{fixture_path}: filename must start with one of "
-                    f"{', '.join(f'{s}.' for s in sorted(schema_stems))}"
+                    f"{', '.join(f'{s}.' for s in sorted(schema_stems))} "
+                    "or a project-/filter- prefix"
                 )
                 continue
+            stem, def_name = match
             payload, err = _load_json(fixture_path)
             if err is not None:
                 errors.append(err)
                 continue
 
             _, schema_doc = schemas_by_stem[stem]
-            validator = Draft202012Validator(
-                schema_doc,
-                registry=registry,
-                format_checker=format_checker,
-            )
+            validator = _validator_for_target(registry, schema_doc, def_name, format_checker)
             try:
                 validation_errors = list(validator.iter_errors(payload))
             except Unresolvable as exc:
@@ -256,11 +287,12 @@ def validate_all(schema_dir: Path, fixtures_dir: Path) -> int:
 
             if not validation_errors:
                 errors.append(
-                    f"{fixture_path}: expected invalid for {stem}.schema.json, "
+                    f"{fixture_path}: expected invalid for {stem}.schema.json"
+                    f"{f'#/{def_name}' if def_name else ''}, "
                     "but payload passed validation"
                 )
             else:
-                covered_invalid.add(stem)
+                _mark_covered(covered_invalid, stem, def_name)
                 print(
                     f"OK (invalid fixture rejected -> {stem}.schema.json): {fixture_path}"
                 )

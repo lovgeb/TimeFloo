@@ -32,7 +32,7 @@
       "color": "#1E40AF",
       "sortOrder": 0,
       "productivityScore": 2,
-      "ruleSpecJSON": null,
+      "ruleSpec": null,
       "rulePriority": 10
     }
   ],

@@ -32,8 +32,24 @@
       "color": "#3366FF",
       "sortOrder": 0,
       "productivityScore": 2,
-      "ruleSpecJSON": "{\"identifier\":\"com.apple.mobilesafari\",\"hostname\":\"example.com\"}",
-      "rulePriority": 10
+      "rulePriority": 10,
+      "ruleSpec": {
+        "schemaVersion": "1.0",
+        "predicate": {
+          "all": [
+            {
+              "field": "applicationIdentifier",
+              "op": "equals",
+              "value": "com.apple.mobilesafari"
+            },
+            {
+              "field": "domain",
+              "op": "equals",
+              "value": "example.com"
+            }
+          ]
+        }
+      }
     }
   ],
   "filters": [
@@ -41,8 +57,19 @@
       "id": "flt-dev",
       "parentID": null,
       "title": "Development",
-      "filterSpecJSON": "{\"projectID\":\"proj-core\"}",
-      "sortOrder": 0
+      "sortOrder": 0,
+      "filterSpec": {
+        "schemaVersion": "1.0",
+        "predicate": {
+          "all": [
+            {
+              "field": "projectID",
+              "op": "equals",
+              "value": "proj-core"
+            }
+          ]
+        }
+      }
     }
   ],
   "activities": [
