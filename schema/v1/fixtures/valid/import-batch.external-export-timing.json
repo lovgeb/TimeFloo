@@ -1,0 +1,100 @@
+{
+  "schemaVersion": "1.0",
+  "id": "batch-timing-001",
+  "deviceID": "dev-mac-migrated",
+  "source": "external_export",
+  "originTool": "timing",
+  "fileHash": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+  "replacementMode": "append",
+  "supersedesBatchID": null,
+  "importedAt": "2026-05-01T12:00:00Z",
+  "recordCount": 2,
+  "devices": [
+    {
+      "id": "dev-mac-migrated",
+      "globalID": "00000000-0000-4000-8000-000000000001",
+      "platform": "macos",
+      "displayName": "Migrated Mac",
+      "lastSeenAt": "2026-05-01T12:00:00Z"
+    }
+  ],
+  "applications": [
+    {
+      "id": "app-safari",
+      "platform": "macos",
+      "identifier": "com.apple.Safari",
+      "displayName": "Safari",
+      "categoryHint": null
+    }
+  ],
+  "projects": [
+    {
+      "id": "proj-eng",
+      "parentID": null,
+      "title": "Engineering",
+      "color": "#2563EB",
+      "icon": "code",
+      "pattern": "solid",
+      "sortOrder": 0,
+      "productivityScore": 2,
+      "ruleSpec": {
+        "schemaVersion": "1.0",
+        "predicate": {
+          "field": "domain",
+          "op": "suffix",
+          "value": "github.com"
+        }
+      },
+      "rulePriority": 10
+    }
+  ],
+  "filters": [
+    {
+      "id": "flt-eng",
+      "parentID": null,
+      "title": "Engineering Work",
+      "filterSpec": {
+        "schemaVersion": "1.0",
+        "predicate": {
+          "field": "projectID",
+          "op": "equals",
+          "value": "proj-eng"
+        }
+      },
+      "sortOrder": 0
+    }
+  ],
+  "activities": [
+    {
+      "kind": "app_activity",
+      "id": "act-ext-001",
+      "deviceID": "dev-mac-migrated",
+      "applicationID": "app-safari",
+      "domain": "github.com",
+      "title": null,
+      "path": null,
+      "projectID": "proj-eng",
+      "projectAssignmentSource": "imported",
+      "isProjectLocked": false,
+      "ruleID": null,
+      "startAt": "2026-05-01T09:00:00Z",
+      "endAt": "2026-05-01T09:30:00Z",
+      "source": "external_export",
+      "isDeleted": false
+    },
+    {
+      "kind": "task_activity",
+      "id": "task-ext-001",
+      "deviceID": "dev-mac-migrated",
+      "projectID": "proj-eng",
+      "title": "Sprint Planning",
+      "notes": "Imported from Timing",
+      "startAt": "2026-05-01T10:00:00Z",
+      "endAt": "2026-05-01T10:30:00Z",
+      "overlapPolicy": "override_auto",
+      "source": "external_export",
+      "isDeleted": false
+    }
+  ],
+  "dailySummaries": []
+}

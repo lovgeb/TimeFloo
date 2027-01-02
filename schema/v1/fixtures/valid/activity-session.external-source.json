@@ -1,0 +1,17 @@
+{
+  "kind": "app_activity",
+  "id": "act-ext-001",
+  "deviceID": "dev-mac-migrated",
+  "applicationID": "app-safari",
+  "domain": "github.com",
+  "title": null,
+  "path": null,
+  "projectID": "proj-eng",
+  "projectAssignmentSource": "imported",
+  "isProjectLocked": false,
+  "ruleID": null,
+  "startAt": "2026-05-01T09:00:00Z",
+  "endAt": "2026-05-01T09:30:00Z",
+  "source": "external_export",
+  "isDeleted": false
+}
