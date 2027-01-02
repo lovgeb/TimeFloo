@@ -17,7 +17,7 @@ final class TimingImporterTests: XCTestCase {
           "bundleIdentifier": "com.apple.Safari",
           "url": "https://user:secret@github.com:443/lovgeb/TimeFloo/pulls?token=abc#diff",
           "title": "PR #42 - Confidential Repo",
-          "path": "/Users/example/work/secret.swift"
+          "path": "/workspace/work/secret.swift"
         },
         {
           "type": "Task",
@@ -105,7 +105,7 @@ final class TimingImporterTests: XCTestCase {
         }
         XCTAssertEqual(appAct.domain, "github.com")
         XCTAssertEqual(appAct.title, "PR #42 - Confidential Repo")
-        XCTAssertEqual(appAct.path, "/Users/example/work/secret.swift")
+        XCTAssertEqual(appAct.path, "/workspace/work/secret.swift")
         XCTAssertEqual(stats.strippedURLCount, 1)
         XCTAssertEqual(stats.strippedTitleCount, 0)
         XCTAssertEqual(stats.strippedPathCount, 0)

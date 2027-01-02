@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/lovgeb/TimeFloo/blob/main/schema/v1/activity-session.schema.json",
+  "$id": "https://raw.githubusercontent.com/lovgeb/TimeFloo/main/schema/v1/activity-session.schema.json",
   "title": "TimeFloo Activity Session & Normalized Core Entities (v1)",
   "description": "Schema v1 contract for normalized time-tracking entities: Device, Application, Project, Filter, AppActivity, and TaskActivity. Keeps domain, title, and path nullable; never requires full URLs or query strings.",
   "type": "object",
@@ -16,6 +16,11 @@
     "ActivitySource": {
       "type": "string",
       "enum": ["native", "shortcut", "ocr", "manual", "biome", "external_export"]
+    },
+    "ProjectAssignmentSource": {
+      "type": "string",
+      "enum": ["unassigned", "rule", "manual"],
+      "description": "Origin of the current projectID assignment: untouched ('unassigned'), matched by a rule ('rule'), or explicitly overridden/unassigned by the user ('manual')."
     },
     "Device": {
       "type": "object",
@@ -49,22 +54,49 @@
         "id": { "type": "string", "minLength": 1 },
         "parentID": { "type": ["string", "null"], "default": null },
         "title": { "type": "string", "minLength": 1 },
-        "color": { "type": ["string", "null"], "pattern": "^#[0-9A-Fa-f]{6}$", "default": null },
+        "color": {
+          "type": ["string", "null"],
+          "pattern": "^#[0-9A-Fa-f]{6}$",
+          "default": null,
+          "description": "Optional 6-digit hex color (#RRGGBB). Clients must validate contrast against both light and dark surface backgrounds per WCAG 2.2 SC 1.4.3 (at least 4.5:1 for normal text and 3:1 for large text, Technique G18) and SC 1.4.11 (at least 3:1 non-text contrast for UI components and graphical objects, Technique G207), automatically adjusting foreground text or border colors when needed and never relying on color alone (SC 1.4.1)."
+        },
+        "icon": {
+          "type": ["string", "null"],
+          "minLength": 1,
+          "default": null,
+          "description": "Optional cross-platform semantic icon token (for example, 'briefcase', 'code', 'book', or 'palette') rather than platform-locked SF Symbol names. Paired with title as a non-color visual cue per WCAG 2.2 SC 1.4.1 (Techniques G14 and G182); clients apply a deterministic neutral fallback when null."
+        },
+        "pattern": {
+          "type": ["string", "null"],
+          "enum": ["solid", "diagonal", "dots", "horizontal", "crosshatch", "vertical", null],
+          "default": null,
+          "description": "Optional non-color fill pattern for color-plus-pattern rendering per WCAG 2.2 SC 1.4.1 and Technique G111. Clients assign a deterministic fallback pattern when null."
+        },
         "sortOrder": { "type": "integer", "minimum": 0 },
         "productivityScore": { "type": "integer", "minimum": -2, "maximum": 2 },
-        "ruleSpecJSON": { "type": ["string", "null"], "default": null, "description": "Serialized rule predicate matching identifier, hostname, or optional title." },
+        "ruleSpec": {
+          "anyOf": [
+            { "$ref": "predicate-ast.schema.json#/$defs/RuleSpec" },
+            { "type": "null" }
+          ],
+          "default": null,
+          "description": "Structured rule predicate AST matching applicationIdentifier, hostname-only domain, optional title/path, platform, or source."
+        },
         "rulePriority": { "type": "integer", "minimum": 0 }
       }
     },
     "Filter": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "title", "filterSpecJSON", "sortOrder"],
+      "required": ["id", "title", "filterSpec", "sortOrder"],
       "properties": {
         "id": { "type": "string", "minLength": 1 },
         "parentID": { "type": ["string", "null"], "default": null },
         "title": { "type": "string", "minLength": 1 },
-        "filterSpecJSON": { "type": "string", "minLength": 2, "description": "Serialized query predicate for saved timeline/report filters." },
+        "filterSpec": {
+          "$ref": "predicate-ast.schema.json#/$defs/FilterSpec",
+          "description": "Structured query predicate AST for saved timeline and report filters."
+        },
         "sortOrder": { "type": "integer", "minimum": 0 }
       }
     },
@@ -93,8 +125,24 @@
           "description": "Optional document path; null by default unless user explicitly opts in."
         },
         "projectID": { "type": ["string", "null"], "default": null },
+        "projectAssignmentSource": {
+          "$ref": "#/$defs/ProjectAssignmentSource",
+          "default": "unassigned",
+          "description": "Provenance of projectID. Records with 'manual' (including explicit manual unassignment where projectID is null) are protected from retroactive rule runs unless forced."
+        },
+        "ruleID": {
+          "type": ["string", "null"],
+          "minLength": 1,
+          "default": null,
+          "description": "Identifier of the rule that assigned projectID when projectAssignmentSource is 'rule'; null for 'unassigned' and 'manual' records."
+        },
         "startAt": { "type": "string", "format": "date-time" },
-        "endAt": { "type": "string", "format": "date-time" },
+        "endAt": {
+          "type": ["string", "null"],
+          "format": "date-time",
+          "default": null,
+          "description": "ISO 8601 end timestamp; null marks an open (in-progress) app session."
+        },
         "source": { "$ref": "#/$defs/ActivitySource" },
         "isDeleted": { "type": "boolean", "default": false }
       }
@@ -111,7 +159,12 @@
         "title": { "type": "string", "minLength": 1 },
         "notes": { "type": ["string", "null"], "default": null },
         "startAt": { "type": "string", "format": "date-time" },
-        "endAt": { "type": "string", "format": "date-time" },
+        "endAt": {
+          "type": ["string", "null"],
+          "format": "date-time",
+          "default": null,
+          "description": "ISO 8601 end timestamp; null marks an open (running) manual timer."
+        },
         "source": { "$ref": "#/$defs/ActivitySource" },
         "isDeleted": { "type": "boolean", "default": false }
       }

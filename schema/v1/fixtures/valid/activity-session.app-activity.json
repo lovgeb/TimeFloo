@@ -1,0 +1,14 @@
+{
+  "kind": "app_activity",
+  "id": "act-001",
+  "deviceID": "dev-macos-1",
+  "applicationID": "app-xcode",
+  "domain": null,
+  "title": null,
+  "path": null,
+  "projectID": "proj-core",
+  "startAt": "2026-01-15T09:00:00Z",
+  "endAt": "2026-01-15T09:30:00Z",
+  "source": "native",
+  "isDeleted": false
+}

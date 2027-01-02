@@ -1,0 +1,128 @@
+{
+  "schemaVersion": "1.0",
+  "id": "batch-2027-01-01-001",
+  "deviceID": "dev-mac-01",
+  "source": "native",
+  "fileHash": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+  "importedAt": "2027-01-01T18:00:00Z",
+  "recordCount": 3,
+  "devices": [
+    {
+      "id": "dev-mac-01",
+      "globalID": "11111111-2222-4333-8444-555555555555",
+      "platform": "macos",
+      "displayName": "Workstation Mac",
+      "lastSeenAt": "2027-01-01T18:00:00Z"
+    }
+  ],
+  "applications": [
+    {
+      "id": "app-xcode",
+      "platform": "macos",
+      "identifier": "com.apple.dt.Xcode",
+      "displayName": "Xcode",
+      "categoryHint": "developer-tools"
+    }
+  ],
+  "projects": [
+    {
+      "id": "proj-engineering",
+      "parentID": null,
+      "title": "Engineering",
+      "color": "#2F80ED",
+      "sortOrder": 1,
+      "productivityScore": 2,
+      "rulePriority": 10,
+      "ruleSpec": {
+        "schemaVersion": "1.0",
+        "predicate": {
+          "any": [
+            {
+              "field": "applicationIdentifier",
+              "op": "equals",
+              "value": "com.apple.dt.Xcode"
+            },
+            {
+              "all": [
+                {
+                  "field": "domain",
+                  "op": "regex",
+                  "value": "^docs\\.example\\.(org|dev)$"
+                },
+                {
+                  "field": "platform",
+                  "op": "in",
+                  "value": ["macos", "ios"]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "proj-manual",
+      "parentID": null,
+      "title": "Meetings",
+      "color": "#F2994A",
+      "sortOrder": 2,
+      "productivityScore": 0,
+      "rulePriority": 20,
+      "ruleSpec": null
+    }
+  ],
+  "filters": [
+    {
+      "id": "filter-recent-coding",
+      "parentID": null,
+      "title": "Recent Coding Sessions",
+      "sortOrder": 1,
+      "filterSpec": {
+        "schemaVersion": "1.0",
+        "predicate": {
+          "all": [
+            {
+              "field": "projectID",
+              "op": "equals",
+              "value": "proj-engineering"
+            },
+            {
+              "field": "isDeleted",
+              "op": "equals",
+              "value": false
+            },
+            {
+              "field": "minDurationSeconds",
+              "op": "gte",
+              "value": 300
+            },
+            {
+              "field": "dateRange",
+              "op": "relative",
+              "amount": 14,
+              "unit": "days",
+              "includeCurrent": true
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "activities": [
+    {
+      "kind": "app_activity",
+      "id": "act-001",
+      "deviceID": "dev-mac-01",
+      "applicationID": "app-xcode",
+      "domain": null,
+      "title": null,
+      "path": null,
+      "projectID": "proj-engineering",
+      "startAt": "2027-01-01T16:00:00Z",
+      "endAt": "2027-01-01T17:30:00Z",
+      "source": "native",
+      "isDeleted": false
+    }
+  ],
+  "dailySummaries": []
+}

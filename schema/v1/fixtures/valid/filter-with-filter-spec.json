@@ -1,0 +1,66 @@
+{
+  "id": "filter-deep-work-week",
+  "parentID": null,
+  "title": "Deep Work (Last 7 Days)",
+  "sortOrder": 1,
+  "filterSpec": {
+    "schemaVersion": "1.0",
+    "predicate": {
+      "all": [
+        {
+          "field": "isDeleted",
+          "op": "equals",
+          "value": false
+        },
+        {
+          "field": "activityKind",
+          "op": "in",
+          "value": ["app_activity", "task_activity"]
+        },
+        {
+          "field": "minDurationSeconds",
+          "op": "gte",
+          "value": 900
+        },
+        {
+          "field": "productivityScore",
+          "op": "gte",
+          "value": 1
+        },
+        {
+          "field": "projectID",
+          "op": "isNull",
+          "value": false
+        },
+        {
+          "field": "deviceID",
+          "op": "equals",
+          "value": "dev-mac-01"
+        },
+        {
+          "any": [
+            {
+              "field": "dateRange",
+              "op": "relative",
+              "preset": "last_7_days",
+              "timeZone": "UTC"
+            },
+            {
+              "field": "dateRange",
+              "op": "absolute",
+              "start": "2027-01-01T00:00:00Z",
+              "end": "2027-01-07T23:59:59Z"
+            }
+          ]
+        },
+        {
+          "not": {
+            "field": "domain",
+            "op": "in",
+            "value": ["news.example.com", "social.example.com"]
+          }
+        }
+      ]
+    }
+  }
+}

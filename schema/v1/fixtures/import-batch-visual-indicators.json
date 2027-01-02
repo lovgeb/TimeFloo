@@ -1,0 +1,93 @@
+{
+  "schemaVersion": "1.0",
+  "id": "batch-visual-001",
+  "deviceID": "dev-ios-001",
+  "source": "shortcut",
+  "fileHash": "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210",
+  "importedAt": "2027-01-01T10:00:00Z",
+  "recordCount": 2,
+  "devices": [
+    {
+      "id": "dev-ios-001",
+      "globalID": "22222222-2222-4222-8222-222222222222",
+      "platform": "ios",
+      "displayName": "Mobile Companion",
+      "lastSeenAt": "2027-01-01T10:00:00Z"
+    }
+  ],
+  "applications": [
+    {
+      "id": "app-reader-001",
+      "platform": "ios",
+      "identifier": "com.example.reader",
+      "displayName": "Example Reader",
+      "categoryHint": "reading"
+    }
+  ],
+  "projects": [
+    {
+      "id": "proj-code-001",
+      "parentID": null,
+      "title": "Core Development",
+      "color": "#1D4ED8",
+      "icon": "code",
+      "pattern": "diagonal",
+      "sortOrder": 0,
+      "productivityScore": 2,
+      "ruleSpec": null,
+      "rulePriority": 10
+    },
+    {
+      "id": "proj-research-001",
+      "parentID": null,
+      "title": "Research",
+      "color": "#0F766E",
+      "icon": "book",
+      "pattern": "dots",
+      "sortOrder": 1,
+      "productivityScore": 1,
+      "ruleSpec": null,
+      "rulePriority": 20
+    },
+    {
+      "id": "proj-fallback-001",
+      "parentID": null,
+      "title": "General",
+      "color": null,
+      "icon": null,
+      "pattern": null,
+      "sortOrder": 2,
+      "productivityScore": 0,
+      "ruleSpec": null,
+      "rulePriority": 30
+    }
+  ],
+  "activities": [
+    {
+      "kind": "app_activity",
+      "id": "act-visual-001",
+      "deviceID": "dev-ios-001",
+      "applicationID": "app-reader-001",
+      "domain": "example.org",
+      "title": null,
+      "path": null,
+      "projectID": "proj-research-001",
+      "startAt": "2027-01-01T09:00:00Z",
+      "endAt": "2027-01-01T09:30:00Z",
+      "source": "shortcut",
+      "isDeleted": false
+    },
+    {
+      "kind": "task_activity",
+      "id": "task-visual-001",
+      "deviceID": "dev-ios-001",
+      "projectID": "proj-code-001",
+      "title": "Schema accessibility review",
+      "notes": "Verified icon and pattern fields",
+      "startAt": "2027-01-01T09:30:00Z",
+      "endAt": "2027-01-01T10:00:00Z",
+      "source": "manual",
+      "isDeleted": false
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "schemaVersion": "1.0",
+  "id": "batch-invalid-rule-string",
+  "deviceID": "dev-mac-01",
+  "source": "native",
+  "fileHash": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+  "importedAt": "2027-01-01T18:00:00Z",
+  "recordCount": 1,
+  "projects": [
+    {
+      "id": "proj-broken",
+      "parentID": null,
+      "title": "Broken Rule",
+      "color": "#EB5757",
+      "sortOrder": 1,
+      "productivityScore": 1,
+      "rulePriority": 1,
+      "ruleSpec": "NOT VALID JSON {{{"
+    }
+  ]
+}

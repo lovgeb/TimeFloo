@@ -1,0 +1,199 @@
+{
+  "description": "Draft 2020-12 schema validation fixtures for active (endAt: null) and closed ActivitySession records and ImportBatch references.",
+  "cases": [
+    {
+      "name": "running_task_activity_null_endAt",
+      "schema": "activity-session.schema.json",
+      "expectValid": true,
+      "payload": {
+        "kind": "task_activity",
+        "id": "task-active-001",
+        "deviceID": "dev-macos-001",
+        "projectID": "proj-core",
+        "title": "Implement active timer schema",
+        "notes": "Running manual timer with nullable endAt",
+        "startAt": "2026-05-01T09:00:00Z",
+        "endAt": null,
+        "source": "manual",
+        "isDeleted": false
+      }
+    },
+    {
+      "name": "running_app_activity_null_endAt",
+      "schema": "activity-session.schema.json",
+      "expectValid": true,
+      "payload": {
+        "kind": "app_activity",
+        "id": "app-active-001",
+        "deviceID": "dev-macos-001",
+        "applicationID": "app-xcode",
+        "domain": null,
+        "title": null,
+        "path": null,
+        "projectID": "proj-core",
+        "startAt": "2026-05-01T09:05:00Z",
+        "endAt": null,
+        "source": "native",
+        "isDeleted": false
+      }
+    },
+    {
+      "name": "completed_task_activity_iso8601_endAt",
+      "schema": "activity-session.schema.json",
+      "expectValid": true,
+      "payload": {
+        "kind": "task_activity",
+        "id": "task-closed-001",
+        "deviceID": "dev-macos-001",
+        "projectID": "proj-core",
+        "title": "Design review",
+        "notes": null,
+        "startAt": "2026-05-01T08:00:00Z",
+        "endAt": "2026-05-01T08:45:00Z",
+        "source": "manual",
+        "isDeleted": false
+      }
+    },
+    {
+      "name": "completed_app_activity_iso8601_endAt",
+      "schema": "activity-session.schema.json",
+      "expectValid": true,
+      "payload": {
+        "kind": "app_activity",
+        "id": "app-closed-001",
+        "deviceID": "dev-macos-001",
+        "applicationID": "app-safari",
+        "domain": "example.com",
+        "title": null,
+        "path": null,
+        "projectID": null,
+        "startAt": "2026-05-01T08:45:00+00:00",
+        "endAt": "2026-05-01T09:00:00+00:00",
+        "source": "native",
+        "isDeleted": false
+      }
+    },
+    {
+      "name": "invalid_task_activity_non_datetime_endAt",
+      "schema": "activity-session.schema.json",
+      "expectValid": false,
+      "payload": {
+        "kind": "task_activity",
+        "id": "task-invalid-001",
+        "deviceID": "dev-macos-001",
+        "projectID": null,
+        "title": "Bad end timestamp",
+        "notes": null,
+        "startAt": "2026-05-01T09:00:00Z",
+        "endAt": "not-a-datetime",
+        "source": "manual",
+        "isDeleted": false
+      }
+    },
+    {
+      "name": "invalid_app_activity_non_datetime_endAt",
+      "schema": "activity-session.schema.json",
+      "expectValid": false,
+      "payload": {
+        "kind": "app_activity",
+        "id": "app-invalid-001",
+        "deviceID": "dev-macos-001",
+        "applicationID": "app-xcode",
+        "domain": null,
+        "title": null,
+        "path": null,
+        "projectID": null,
+        "startAt": "2026-05-01T09:00:00Z",
+        "endAt": "2026-13-45T99:00:00Z",
+        "source": "native",
+        "isDeleted": false
+      }
+    },
+    {
+      "name": "invalid_task_activity_numeric_endAt",
+      "schema": "activity-session.schema.json",
+      "expectValid": false,
+      "payload": {
+        "kind": "task_activity",
+        "id": "task-invalid-002",
+        "deviceID": null,
+        "projectID": null,
+        "title": "Numeric endAt",
+        "notes": null,
+        "startAt": "2026-05-01T09:00:00Z",
+        "endAt": 1777626000,
+        "source": "manual",
+        "isDeleted": false
+      }
+    },
+    {
+      "name": "invalid_app_activity_missing_required_endAt",
+      "schema": "activity-session.schema.json",
+      "expectValid": false,
+      "payload": {
+        "kind": "app_activity",
+        "id": "app-invalid-002",
+        "deviceID": "dev-macos-001",
+        "applicationID": "app-xcode",
+        "startAt": "2026-05-01T09:00:00Z",
+        "source": "native",
+        "isDeleted": false
+      }
+    },
+    {
+      "name": "invalid_task_activity_missing_required_endAt",
+      "schema": "activity-session.schema.json",
+      "expectValid": false,
+      "payload": {
+        "kind": "task_activity",
+        "id": "task-invalid-003",
+        "title": "Missing endAt key",
+        "startAt": "2026-05-01T09:00:00Z",
+        "source": "manual",
+        "isDeleted": false
+      }
+    },
+    {
+      "name": "valid_import_batch_with_completed_activities",
+      "schema": "import-batch.schema.json",
+      "expectValid": true,
+      "payload": {
+        "schemaVersion": "1.0",
+        "id": "batch-001",
+        "deviceID": "dev-macos-001",
+        "source": "manual",
+        "fileHash": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "importedAt": "2026-05-01T10:00:00Z",
+        "recordCount": 2,
+        "activities": [
+          {
+            "kind": "app_activity",
+            "id": "app-closed-001",
+            "deviceID": "dev-macos-001",
+            "applicationID": "app-xcode",
+            "domain": null,
+            "title": null,
+            "path": null,
+            "projectID": "proj-core",
+            "startAt": "2026-05-01T08:00:00Z",
+            "endAt": "2026-05-01T08:30:00Z",
+            "source": "native",
+            "isDeleted": false
+          },
+          {
+            "kind": "task_activity",
+            "id": "task-closed-001",
+            "deviceID": "dev-macos-001",
+            "projectID": "proj-core",
+            "title": "Planning",
+            "notes": null,
+            "startAt": "2026-05-01T08:30:00Z",
+            "endAt": "2026-05-01T09:00:00Z",
+            "source": "manual",
+            "isDeleted": false
+          }
+        ]
+      }
+    }
+  ]
+}

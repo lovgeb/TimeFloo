@@ -1,0 +1,17 @@
+{
+  "id": "proj-full-url",
+  "parentID": null,
+  "title": "Full URL Violation",
+  "color": null,
+  "sortOrder": 1,
+  "productivityScore": 1,
+  "rulePriority": 1,
+  "ruleSpec": {
+    "schemaVersion": "1.0",
+    "predicate": {
+      "field": "domain",
+      "op": "equals",
+      "value": "https://example.com/private?token=secret"
+    }
+  }
+}

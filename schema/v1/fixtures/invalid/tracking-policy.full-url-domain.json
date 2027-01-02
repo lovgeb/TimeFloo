@@ -1,0 +1,8 @@
+{
+  "schemaVersion": "1.0",
+  "trackingState": "active",
+  "pausedAt": null,
+  "resumeAt": null,
+  "blockedAppIdentifiers": [],
+  "blockedDomains": ["https://example.com/path?x=1"]
+}

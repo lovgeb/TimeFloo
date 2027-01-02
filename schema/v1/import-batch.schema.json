@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/lovgeb/TimeFloo/blob/main/schema/v1/import-batch.schema.json",
+  "$id": "https://raw.githubusercontent.com/lovgeb/TimeFloo/main/schema/v1/import-batch.schema.json",
   "title": "TimeFloo Import Batch (v1)",
   "description": "Schema v1 contract for idempotent ingestion of external exports (iOS Shortcuts JSON, on-device Vision OCR, HarmonyOS exports, external tool migration exports, or manual backups). Deduplication is keyed on (deviceID, source, fileHash).",
   "type": "object",
@@ -57,7 +57,8 @@
     "activities": {
       "type": "array",
       "items": { "$ref": "activity-session.schema.json" },
-      "default": []
+      "default": [],
+      "description": "Historical AppActivity and TaskActivity records. Importers consuming historical batches must reject or flag unexpected endAt: null rows so partial exports do not leave orphaned open sessions or running timers."
     },
     "dailySummaries": {
       "type": "array",
