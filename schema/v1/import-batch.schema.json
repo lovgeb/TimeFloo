@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://raw.githubusercontent.com/lovgeb/TimeFloo/main/schema/v1/import-batch.schema.json",
   "title": "TimeFloo Import Batch (v1)",
-  "description": "Schema v1 contract for idempotent ingestion of external exports (iOS Shortcuts JSON, on-device Vision OCR, HarmonyOS exports, external tool migration exports, or manual backups). Deduplication is keyed on (deviceID, source, fileHash).",
+  "description": "Schema v1 contract for idempotent ingestion of external exports (iOS Shortcuts JSON, on-device Vision OCR, HarmonyOS exports, external tool migration exports, or manual backups). Identical files deduplicate on (deviceID, source, fileHash), while optional replacementMode ('replace_by_day' or 'dry_run') and supersedesBatchID support atomic (deviceID, source, date) snapshot replacement and auditability.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -31,6 +31,17 @@
       "type": "string",
       "pattern": "^[0-9a-fA-F]{64}$",
       "description": "Lowercase or uppercase SHA-256 hex digest of the source payload for idempotent deduplication."
+    },
+    "replacementMode": {
+      "$ref": "#/$defs/ReplacementMode",
+      "default": "append",
+      "description": "Optional snapshot replacement mode. Defaults to 'append' when omitted for backward compatibility."
+    },
+    "supersedesBatchID": {
+      "type": ["string", "null"],
+      "minLength": 1,
+      "default": null,
+      "description": "Optional identifier of the prior ImportBatch superseded by a 'replace_by_day' import, retained for auditability rather than deleting prior batch metadata."
     },
     "importedAt": { "type": "string", "format": "date-time" },
     "recordCount": { "type": "integer", "minimum": 0 },
@@ -64,6 +75,29 @@
       "type": "array",
       "items": { "$ref": "daily-summary.schema.json" },
       "default": []
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "supersedesBatchID": { "type": "string" }
+        },
+        "required": ["supersedesBatchID"]
+      },
+      "then": {
+        "properties": {
+          "replacementMode": { "const": "replace_by_day" }
+        },
+        "required": ["replacementMode"]
+      }
+    }
+  ],
+  "$defs": {
+    "ReplacementMode": {
+      "type": "string",
+      "enum": ["append", "replace_by_day", "dry_run"],
+      "description": "Import conflict-handling mode: 'append' ingests new records without replacing existing daily summaries, 'replace_by_day' atomically replaces existing daily summaries matching (deviceID, source, date) in one transaction and links supersedesBatchID, and 'dry_run' returns a non-mutating preview of added dates, replaced dates, duration deltas, and flagged OCR entries."
     }
   }
 }

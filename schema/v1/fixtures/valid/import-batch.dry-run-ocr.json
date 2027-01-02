@@ -1,0 +1,73 @@
+{
+  "schemaVersion": "1.0",
+  "id": "batch-ocr-dry-run-001",
+  "deviceID": "dev-ios-1",
+  "source": "ocr",
+  "fileHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "replacementMode": "dry_run",
+  "supersedesBatchID": null,
+  "importedAt": "2026-01-15T21:00:00Z",
+  "recordCount": 2,
+  "dailySummaries": [
+    {
+      "schemaVersion": "1.0",
+      "date": "2026-01-15",
+      "timeZone": "UTC",
+      "device": {
+        "id": "dev-ios-1",
+        "globalID": "66666666-7777-8888-9999-aaaaaaaaaaaa",
+        "platform": "ios",
+        "displayName": "Test iPhone",
+        "lastSeenAt": "2026-01-15T21:00:00Z"
+      },
+      "source": "ocr",
+      "totalDurationSeconds": 5100,
+      "idleDurationSeconds": null,
+      "reviewStatus": "needs_review",
+      "ocrMetadata": {
+        "confidence": 0.76,
+        "rawTextExcerpt": "Screen Time Total 1h 25m"
+      },
+      "entries": [
+        {
+          "application": {
+            "id": "app-safari-ios",
+            "platform": "ios",
+            "identifier": "com.apple.mobilesafari",
+            "displayName": "Safari",
+            "categoryHint": "browsing"
+          },
+          "domain": null,
+          "projectID": null,
+          "categoryHint": "browsing",
+          "durationSeconds": 3600,
+          "sessionCount": null,
+          "reviewStatus": "verified",
+          "ocrMetadata": {
+            "confidence": 0.96,
+            "rawTextExcerpt": "Safari 1h 0m"
+          }
+        },
+        {
+          "application": {
+            "id": "app-notes-ios",
+            "platform": "ios",
+            "identifier": "com.apple.mobilenotes",
+            "displayName": "Notes",
+            "categoryHint": "productivity"
+          },
+          "domain": null,
+          "projectID": null,
+          "categoryHint": "productivity",
+          "durationSeconds": 1500,
+          "sessionCount": null,
+          "reviewStatus": "needs_review",
+          "ocrMetadata": {
+            "confidence": 0.58,
+            "rawTextExcerpt": "Notes 25m"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,86 @@
+{
+  "schemaVersion": "1.0",
+  "date": "2026-01-16",
+  "timeZone": "UTC",
+  "device": {
+    "id": "dev-harmony-1",
+    "globalID": "22222222-3333-4444-8555-666666666666",
+    "platform": "harmonyos",
+    "displayName": "Test Mate Phone",
+    "lastSeenAt": "2026-01-16T21:30:00Z"
+  },
+  "source": "ocr",
+  "totalDurationSeconds": 7200,
+  "idleDurationSeconds": null,
+  "reviewStatus": "needs_review",
+  "ocrMetadata": {
+    "confidence": 0.81,
+    "rawTextExcerpt": "Digital Balance Total 2h 0m"
+  },
+  "entries": [
+    {
+      "application": {
+        "id": "app-browser-hos",
+        "platform": "harmonyos",
+        "identifier": "com.example.hos.browser",
+        "displayName": "Browser",
+        "categoryHint": "browsing"
+      },
+      "domain": null,
+      "projectID": null,
+      "categoryHint": "browsing",
+      "durationSeconds": 3600,
+      "sessionCount": null,
+      "reviewStatus": "verified",
+      "ocrMetadata": {
+        "confidence": 1.0,
+        "rawTextExcerpt": "Browser 1h 0m"
+      }
+    },
+    {
+      "application": {
+        "id": "app-reader-hos",
+        "platform": "harmonyos",
+        "identifier": "com.example.hos.reader",
+        "displayName": "Reader",
+        "categoryHint": "reading"
+      },
+      "domain": null,
+      "projectID": null,
+      "categoryHint": "reading",
+      "durationSeconds": 1800,
+      "sessionCount": null,
+      "reviewStatus": "needs_review",
+      "ocrMetadata": {
+        "confidence": 0.42,
+        "rawTextExcerpt": "Reader 30m"
+      }
+    },
+    {
+      "application": null,
+      "domain": null,
+      "projectID": null,
+      "categoryHint": "other",
+      "durationSeconds": 1200,
+      "sessionCount": null,
+      "reviewStatus": "unverified",
+      "ocrMetadata": {
+        "confidence": 0.85,
+        "rawTextExcerpt": "Other Apps 20m"
+      }
+    },
+    {
+      "application": null,
+      "domain": null,
+      "projectID": null,
+      "categoryHint": "unknown",
+      "durationSeconds": 600,
+      "sessionCount": null,
+      "reviewStatus": "rejected",
+      "ocrMetadata": {
+        "confidence": 0.0,
+        "rawTextExcerpt": "Unknown 10m"
+      }
+    }
+  ]
+}
