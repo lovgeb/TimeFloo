@@ -18,7 +18,7 @@ TimeFloo is an independent, open-source, privacy-first time-tracking project lic
 
 - **Local-first by default**: All collected activity records live in a local SQLite database (`WAL` mode) controlled by the user.
 - **Minimal data collection**: Full URLs, query parameters, window titles, and document paths are **off by default**. Core tracking must never require Full Disk Access (`knowledgeC.db`, `Biome`, `History.db`) or default-on Accessibility (`AXUIElement`) permissions.
-- **Honest consent copy**: If an opt-in feature transiently inspects data in memory (such as extracting a browser hostname via AppleEvents), documentation and UI copy must state that fact honestly.
+- **Honest consent copy**: If an opt-in feature transiently inspects data in memory (such as extracting a browser hostname via AppleEvents), documentation and UI copy must state that fact honestly (see [`docs/MACOS_UI_SHELL_SPEC.md`](docs/MACOS_UI_SHELL_SPEC.md) for the normative `Privacy & Optional Sensors` sheet disclosures).
 - **No unencrypted cloud sync or third-party AI telemetry**: TimeFloo's core product does not send user activity data to remote servers or third-party cloud LLM APIs.
 
 ## 4. Public Repository Hygiene

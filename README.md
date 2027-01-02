@@ -19,6 +19,7 @@ Privacy-first, local-first screen & activity time tracker — starting with **ma
 - [`docs/TIMING_UX_GAPS.md`](docs/TIMING_UX_GAPS.md) — Competitive gaps analysis and anti-patterns TimeFloo avoids.
 - [`docs/PLATFORM_FEASIBILITY.md`](docs/PLATFORM_FEASIBILITY.md) — API, permission, and privacy feasibility matrix across **macOS**, **iOS**, and **HarmonyOS**.
 - [`docs/ACCESSIBILITY_CONTRACT.md`](docs/ACCESSIBILITY_CONTRACT.md) — Shared WCAG 2.2 Level AA accessibility contract for exported HTML reports and native UI components.
+- [`docs/MACOS_UI_SHELL_SPEC.md`](docs/MACOS_UI_SHELL_SPEC.md) — Split-surface macOS UI shell specification (`LSUIElement` menu-bar popover, 3-tab main window, app-only empty states, inline triage, and Privacy & Optional Sensors sheet with macOS 27.3 disclosures).
 - [`COMPLIANCE.md`](COMPLIANCE.md) — Independence statement, trademark disclaimers, clean-room boundaries, and public-repo hygiene rules.
 - [`AGENTS.md`](AGENTS.md) — Contributor and automated-agent conventions.
 
