@@ -1,0 +1,26 @@
+{
+  "id": "proj-filter-field",
+  "parentID": null,
+  "title": "Filter Field In Rule",
+  "color": null,
+  "sortOrder": 1,
+  "productivityScore": 1,
+  "rulePriority": 1,
+  "ruleSpec": {
+    "schemaVersion": "1.0",
+    "predicate": {
+      "all": [
+        {
+          "field": "applicationIdentifier",
+          "op": "equals",
+          "value": "com.apple.dt.Xcode"
+        },
+        {
+          "field": "minDurationSeconds",
+          "op": "gte",
+          "value": 300
+        }
+      ]
+    }
+  }
+}

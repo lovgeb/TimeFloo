@@ -1,0 +1,10 @@
+[global]
+# Disable rules that conflict with unwrapped prose/tables and compact
+# heading-to-list formatting in existing documentation while keeping
+# structural Markdown linting enabled.
+disable = [
+  "MD013", # Line length (prose and Markdown tables are intentionally unwrapped)
+  "MD022", # Blank lines around headings (existing docs use compact heading-to-list sections)
+  "MD032", # Blank lines around lists (matches MD022 compact sections)
+  "MD076", # Blank line between list items with nested code blocks
+]

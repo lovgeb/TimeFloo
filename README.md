@@ -14,19 +14,27 @@ Privacy-first, local-first screen & activity time tracker — starting with **ma
 ## Documentation & Contracts
 
 - [`PLAN.md`](PLAN.md) — Product positioning, **"How TimeFloo Surpasses Timing"** matrix, architecture diagram, and execution-ready milestone roadmap.
-- [`schema/v1/`](schema/v1/) — JSON Schema (Draft 2020-12) contracts for [`activity-session.schema.json`](schema/v1/activity-session.schema.json), [`daily-summary.schema.json`](schema/v1/daily-summary.schema.json), and [`import-batch.schema.json`](schema/v1/import-batch.schema.json).
+- [`schema/v1/`](schema/v1/) — JSON Schema (Draft 2020-12) contracts for [`activity-session.schema.json`](schema/v1/activity-session.schema.json), [`predicate-ast.schema.json`](schema/v1/predicate-ast.schema.json), [`daily-summary.schema.json`](schema/v1/daily-summary.schema.json), [`import-batch.schema.json`](schema/v1/import-batch.schema.json), and [`tracking-policy.schema.json`](schema/v1/tracking-policy.schema.json).
 - [`docs/TIMING_REVERSE_ENGINEERING.md`](docs/TIMING_REVERSE_ENGINEERING.md) — Clean-room, read-only architectural and interoperability research notes on Timing.app.
 - [`docs/TIMING_UX_GAPS.md`](docs/TIMING_UX_GAPS.md) — Competitive gaps analysis and anti-patterns TimeFloo avoids.
 - [`docs/PLATFORM_FEASIBILITY.md`](docs/PLATFORM_FEASIBILITY.md) — API, permission, and privacy feasibility matrix across **macOS**, **iOS**, and **HarmonyOS**.
+- [`docs/ACCESSIBILITY_CONTRACT.md`](docs/ACCESSIBILITY_CONTRACT.md) — Shared WCAG 2.2 Level AA accessibility contract for exported HTML reports and native UI components.
 - [`COMPLIANCE.md`](COMPLIANCE.md) — Independence statement, trademark disclaimers, clean-room boundaries, and public-repo hygiene rules.
 - [`AGENTS.md`](AGENTS.md) — Contributor and automated-agent conventions.
 
-## Schema Validation
+## Schema Validation & Local CI Checks
 
-Validate all `schema/v1/` JSON files locally:
+Install the Python validator dependency once (`python3 -m pip install "jsonschema>=4.23,<5"`), then run the same offline schema, cross-file `$ref`, and fixture harness executed by [`.github/workflows/ci.yml`](.github/workflows/ci.yml):
 
 ```bash
-for f in schema/v1/*.json; do python3 -m json.tool "$f" > /dev/null && echo "OK: $f"; done
+python3 scripts/validate_schemas.py
+```
+
+Once Phase 1 introduces `Package.swift`, run the matching Swift build and test checks locally on macOS:
+
+```bash
+swift build -j 4
+swift test -j 4
 ```
 
 ## Independence & Trademark Disclaimer
