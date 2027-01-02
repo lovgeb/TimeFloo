@@ -150,9 +150,11 @@ public enum TimingExportImporter {
                         parentID: parentID,
                         title: title,
                         color: validColor,
+                        icon: nil,
+                        pattern: nil,
                         sortOrder: projectOrder.count,
                         productivityScore: score,
-                        ruleSpecJSON: nil,
+                        ruleSpec: nil,
                         rulePriority: 100
                     )
                     projectsByPath[normalizedKey] = project
@@ -211,6 +213,7 @@ public enum TimingExportImporter {
                     notes: (notes?.isEmpty == false) ? notes : nil,
                     startAt: startISO,
                     endAt: endISO,
+                    overlapPolicy: .overrideAuto,
                     source: .externalExport,
                     isDeleted: false
                 )
@@ -233,6 +236,9 @@ public enum TimingExportImporter {
                     title: sanitized.title,
                     path: sanitized.path,
                     projectID: projectID,
+                    projectAssignmentSource: projectID != nil ? .imported : .unassigned,
+                    isProjectLocked: false,
+                    ruleID: nil,
                     startAt: startISO,
                     endAt: endISO,
                     source: .externalExport,
@@ -260,6 +266,8 @@ public enum TimingExportImporter {
             source: .externalExport,
             originTool: originToolName,
             fileHash: fileHash,
+            replacementMode: .append,
+            supersedesBatchID: nil,
             importedAt: importedAt,
             recordCount: activities.count,
             devices: [device],

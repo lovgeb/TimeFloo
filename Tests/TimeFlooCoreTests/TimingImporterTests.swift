@@ -78,6 +78,9 @@ final class TimingImporterTests: XCTestCase {
         XCTAssertNil(appAct.title)
         XCTAssertNil(appAct.path)
         XCTAssertEqual(appAct.projectID, api.id)
+        XCTAssertEqual(appAct.projectAssignmentSource, .imported)
+        XCTAssertFalse(appAct.isProjectLocked)
+        XCTAssertNil(appAct.ruleID)
         XCTAssertEqual(appAct.source, .externalExport)
         XCTAssertEqual(stats.strippedURLCount, 1)
         XCTAssertEqual(stats.strippedTitleCount, 1)
@@ -89,7 +92,29 @@ final class TimingImporterTests: XCTestCase {
         XCTAssertEqual(taskAct.projectID, backend.id)
         XCTAssertEqual(taskAct.startAt, "2026-05-01T10:00:00Z")
         XCTAssertEqual(taskAct.endAt, "2026-05-01T10:30:00Z")
+        XCTAssertEqual(taskAct.overlapPolicy, .overrideAuto)
         XCTAssertEqual(taskAct.source, .externalExport)
+        XCTAssertEqual(batch.replacementMode, .append)
+        XCTAssertNil(batch.supersedesBatchID)
+    }
+
+    func testRejectsHistoricalTimingRowMissingEndDateAndDuration() {
+        let openJSON = """
+        {
+          "entries": [
+            {
+              "type": "App Activity",
+              "startDate": "2026-05-01T09:00:00Z",
+              "endDate": null,
+              "application": "Safari",
+              "bundleIdentifier": "com.apple.Safari"
+            }
+          ]
+        }
+        """
+        XCTAssertThrowsError(try TimingExportImporter.parse(data: Data(openJSON.utf8), format: .json)) { error in
+            XCTAssertEqual(error as? TimingImportError, .missingRequiredField("endDate or duration"))
+        }
     }
 
     func testOptInPrivacyFlagsPreserveTitlesAndPathsWhileStillKeepingHostnameOnlyDomain() throws {

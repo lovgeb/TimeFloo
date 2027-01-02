@@ -12,6 +12,10 @@ let package = Package(
             name: "TimeFlooCore",
             targets: ["TimeFlooCore"]
         ),
+        .library(
+            name: "TimeFlooCLILib",
+            targets: ["TimeFlooCLILib"]
+        ),
         .executable(
             name: "timefloo",
             targets: ["TimeFlooCLI"]
@@ -33,13 +37,17 @@ let package = Package(
                 .target(name: "CSQLite", condition: .when(platforms: [.linux])),
             ]
         ),
+        .target(
+            name: "TimeFlooCLILib",
+            dependencies: ["TimeFlooCore"]
+        ),
         .executableTarget(
             name: "TimeFlooCLI",
-            dependencies: ["TimeFlooCore"]
+            dependencies: ["TimeFlooCLILib"]
         ),
         .testTarget(
             name: "TimeFlooCoreTests",
-            dependencies: ["TimeFlooCore"]
+            dependencies: ["TimeFlooCore", "TimeFlooCLILib"]
         ),
     ]
 )

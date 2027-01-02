@@ -12,6 +12,8 @@ public enum SQLiteStoreError: Error, LocalizedError, Equatable {
     case executionFailed(String)
     case prepareFailed(String)
     case stepFailed(String)
+    case invalidPredicateAST(String)
+    case openSessionInHistoricalImport(activityID: String)
 
     public var errorDescription: String? {
         switch self {
@@ -19,6 +21,9 @@ public enum SQLiteStoreError: Error, LocalizedError, Equatable {
         case .executionFailed(let msg): return "SQLite execution failed: \(msg)"
         case .prepareFailed(let msg): return "SQLite prepare failed: \(msg)"
         case .stepFailed(let msg): return "SQLite step failed: \(msg)"
+        case .invalidPredicateAST(let msg): return "Invalid predicate AST JSON in SQLite store: \(msg)"
+        case .openSessionInHistoricalImport(let id):
+            return "Historical ImportBatch contains open session '\(id)' with endAt: null, which is rejected per import-batch.schema.json."
         }
     }
 }
@@ -93,6 +98,8 @@ public final class SQLiteStore {
             parent_id TEXT REFERENCES projects(id) ON DELETE SET NULL,
             title TEXT NOT NULL,
             color TEXT,
+            icon TEXT,
+            pattern TEXT,
             sort_order INTEGER NOT NULL,
             productivity_score INTEGER NOT NULL,
             rule_spec_json TEXT,
@@ -115,8 +122,11 @@ public final class SQLiteStore {
             title TEXT,
             path TEXT,
             project_id TEXT REFERENCES projects(id) ON DELETE SET NULL,
+            project_assignment_source TEXT NOT NULL DEFAULT 'unassigned',
+            is_project_locked INTEGER NOT NULL DEFAULT 0,
+            rule_id TEXT,
             start_at TEXT NOT NULL,
-            end_at TEXT NOT NULL,
+            end_at TEXT,
             source TEXT NOT NULL,
             is_deleted INTEGER NOT NULL DEFAULT 0
         );
@@ -128,7 +138,8 @@ public final class SQLiteStore {
             title TEXT NOT NULL,
             notes TEXT,
             start_at TEXT NOT NULL,
-            end_at TEXT NOT NULL,
+            end_at TEXT,
+            overlap_policy TEXT NOT NULL DEFAULT 'override_auto',
             source TEXT NOT NULL,
             is_deleted INTEGER NOT NULL DEFAULT 0
         );
@@ -140,6 +151,8 @@ public final class SQLiteStore {
             source TEXT NOT NULL,
             origin_tool TEXT,
             file_hash TEXT NOT NULL,
+            replacement_mode TEXT NOT NULL DEFAULT 'append',
+            supersedes_batch_id TEXT,
             imported_at TEXT NOT NULL,
             record_count INTEGER NOT NULL,
             UNIQUE(device_id, source, file_hash)
@@ -162,6 +175,21 @@ public final class SQLiteStore {
     }
 
     public func commitImportBatch(_ batch: ImportBatch) throws -> ImportCommitResult {
+        // Per schema/v1/import-batch.schema.json, historical batches must reject unexpected
+        // endAt: null rows so partial exports do not leave orphaned open sessions/timers.
+        for record in batch.activities {
+            switch record {
+            case .app(let appActivity):
+                if appActivity.endAt == nil {
+                    throw SQLiteStoreError.openSessionInHistoricalImport(activityID: appActivity.id)
+                }
+            case .task(let taskActivity):
+                if taskActivity.endAt == nil {
+                    throw SQLiteStoreError.openSessionInHistoricalImport(activityID: taskActivity.id)
+                }
+            }
+        }
+
         let normalizedHash = batch.fileHash.lowercased()
         if try hasImportBatch(deviceID: batch.deviceID, source: batch.source, fileHash: normalizedHash) {
             return .alreadyImported(fileHash: normalizedHash)
@@ -191,10 +219,10 @@ public final class SQLiteStore {
             for record in batch.activities {
                 switch record {
                 case .app(let appActivity):
-                    try insertAppActivity(appActivity)
+                    try upsertAppActivity(appActivity)
                     insertedActivities += 1
                 case .task(let taskActivity):
-                    try insertTaskActivity(taskActivity)
+                    try upsertTaskActivity(taskActivity)
                     insertedActivities += 1
                 }
             }
@@ -310,15 +338,28 @@ public final class SQLiteStore {
     }
 
     public func upsertProject(_ project: Project) throws {
+        let canonicalRuleJSON: String?
+        if let ruleSpec = project.ruleSpec {
+            do {
+                canonicalRuleJSON = try ruleSpec.toCanonicalJSONString()
+            } catch {
+                throw SQLiteStoreError.invalidPredicateAST("Failed to encode RuleSpec for project '\(project.id)': \(error.localizedDescription)")
+            }
+        } else {
+            canonicalRuleJSON = nil
+        }
+
         var stmt: OpaquePointer?
         try prepare(
             """
-            INSERT INTO projects (id, parent_id, title, color, sort_order, productivity_score, rule_spec_json, rule_priority)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO projects (id, parent_id, title, color, icon, pattern, sort_order, productivity_score, rule_spec_json, rule_priority)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(id) DO UPDATE SET
                 parent_id = excluded.parent_id,
                 title = excluded.title,
                 color = excluded.color,
+                icon = excluded.icon,
+                pattern = excluded.pattern,
                 sort_order = excluded.sort_order,
                 productivity_score = excluded.productivity_score,
                 rule_spec_json = excluded.rule_spec_json,
@@ -331,14 +372,23 @@ public final class SQLiteStore {
         bindOptionalText(stmt, index: 2, value: project.parentID)
         bindText(stmt, index: 3, value: project.title)
         bindOptionalText(stmt, index: 4, value: project.color)
-        sqlite3_bind_int64(stmt, 5, Int64(project.sortOrder))
-        sqlite3_bind_int64(stmt, 6, Int64(project.productivityScore))
-        bindOptionalText(stmt, index: 7, value: project.ruleSpecJSON)
-        sqlite3_bind_int64(stmt, 8, Int64(project.rulePriority))
+        bindOptionalText(stmt, index: 5, value: project.icon)
+        bindOptionalText(stmt, index: 6, value: project.pattern)
+        sqlite3_bind_int64(stmt, 7, Int64(project.sortOrder))
+        sqlite3_bind_int64(stmt, 8, Int64(project.productivityScore))
+        bindOptionalText(stmt, index: 9, value: canonicalRuleJSON)
+        sqlite3_bind_int64(stmt, 10, Int64(project.rulePriority))
         try stepDone(stmt)
     }
 
     public func upsertFilter(_ filter: Filter) throws {
+        let canonicalFilterJSON: String
+        do {
+            canonicalFilterJSON = try filter.filterSpec.toCanonicalJSONString()
+        } catch {
+            throw SQLiteStoreError.invalidPredicateAST("Failed to encode FilterSpec for filter '\(filter.id)': \(error.localizedDescription)")
+        }
+
         var stmt: OpaquePointer?
         try prepare(
             """
@@ -356,18 +406,18 @@ public final class SQLiteStore {
         bindText(stmt, index: 1, value: filter.id)
         bindOptionalText(stmt, index: 2, value: filter.parentID)
         bindText(stmt, index: 3, value: filter.title)
-        bindText(stmt, index: 4, value: filter.filterSpecJSON)
+        bindText(stmt, index: 4, value: canonicalFilterJSON)
         sqlite3_bind_int64(stmt, 5, Int64(filter.sortOrder))
         try stepDone(stmt)
     }
 
-    private func insertAppActivity(_ activity: AppActivity) throws {
+    public func upsertAppActivity(_ activity: AppActivity) throws {
         var stmt: OpaquePointer?
         try prepare(
             """
             INSERT OR REPLACE INTO app_activities
-                (id, device_id, application_id, domain, title, path, project_id, start_at, end_at, source, is_deleted)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+                (id, device_id, application_id, domain, title, path, project_id, project_assignment_source, is_project_locked, rule_id, start_at, end_at, source, is_deleted)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
             """,
             statement: &stmt
         )
@@ -379,20 +429,23 @@ public final class SQLiteStore {
         bindOptionalText(stmt, index: 5, value: activity.title)
         bindOptionalText(stmt, index: 6, value: activity.path)
         bindOptionalText(stmt, index: 7, value: activity.projectID)
-        bindText(stmt, index: 8, value: activity.startAt)
-        bindText(stmt, index: 9, value: activity.endAt)
-        bindText(stmt, index: 10, value: activity.source.rawValue)
-        sqlite3_bind_int(stmt, 11, activity.isDeleted ? 1 : 0)
+        bindText(stmt, index: 8, value: activity.projectAssignmentSource.rawValue)
+        sqlite3_bind_int(stmt, 9, activity.isProjectLocked ? 1 : 0)
+        bindOptionalText(stmt, index: 10, value: activity.ruleID)
+        bindText(stmt, index: 11, value: activity.startAt)
+        bindOptionalText(stmt, index: 12, value: activity.endAt)
+        bindText(stmt, index: 13, value: activity.source.rawValue)
+        sqlite3_bind_int(stmt, 14, activity.isDeleted ? 1 : 0)
         try stepDone(stmt)
     }
 
-    private func insertTaskActivity(_ activity: TaskActivity) throws {
+    public func upsertTaskActivity(_ activity: TaskActivity) throws {
         var stmt: OpaquePointer?
         try prepare(
             """
             INSERT OR REPLACE INTO task_activities
-                (id, device_id, project_id, title, notes, start_at, end_at, source, is_deleted)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
+                (id, device_id, project_id, title, notes, start_at, end_at, overlap_policy, source, is_deleted)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
             """,
             statement: &stmt
         )
@@ -403,9 +456,10 @@ public final class SQLiteStore {
         bindText(stmt, index: 4, value: activity.title)
         bindOptionalText(stmt, index: 5, value: activity.notes)
         bindText(stmt, index: 6, value: activity.startAt)
-        bindText(stmt, index: 7, value: activity.endAt)
-        bindText(stmt, index: 8, value: activity.source.rawValue)
-        sqlite3_bind_int(stmt, 9, activity.isDeleted ? 1 : 0)
+        bindOptionalText(stmt, index: 7, value: activity.endAt)
+        bindText(stmt, index: 8, value: activity.overlapPolicy.rawValue)
+        bindText(stmt, index: 9, value: activity.source.rawValue)
+        sqlite3_bind_int(stmt, 10, activity.isDeleted ? 1 : 0)
         try stepDone(stmt)
     }
 
@@ -414,8 +468,8 @@ public final class SQLiteStore {
         try prepare(
             """
             INSERT INTO import_batches
-                (id, schema_version, device_id, source, origin_tool, file_hash, imported_at, record_count)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?);
+                (id, schema_version, device_id, source, origin_tool, file_hash, replacement_mode, supersedes_batch_id, imported_at, record_count)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
             """,
             statement: &stmt
         )
@@ -426,30 +480,45 @@ public final class SQLiteStore {
         bindText(stmt, index: 4, value: batch.source.rawValue)
         bindOptionalText(stmt, index: 5, value: batch.originTool)
         bindText(stmt, index: 6, value: normalizedHash)
-        bindText(stmt, index: 7, value: batch.importedAt)
-        sqlite3_bind_int64(stmt, 8, Int64(batch.recordCount))
+        bindText(stmt, index: 7, value: batch.replacementMode.rawValue)
+        bindOptionalText(stmt, index: 8, value: batch.supersedesBatchID)
+        bindText(stmt, index: 9, value: batch.importedAt)
+        sqlite3_bind_int64(stmt, 10, Int64(batch.recordCount))
         try stepDone(stmt)
     }
 
     public func listProjects() throws -> [Project] {
         var stmt: OpaquePointer?
         try prepare(
-            "SELECT id, parent_id, title, color, sort_order, productivity_score, rule_spec_json, rule_priority FROM projects ORDER BY sort_order ASC, id ASC;",
+            "SELECT id, parent_id, title, color, icon, pattern, sort_order, productivity_score, rule_spec_json, rule_priority FROM projects ORDER BY sort_order ASC, id ASC;",
             statement: &stmt
         )
         defer { sqlite3_finalize(stmt) }
         var results: [Project] = []
         while sqlite3_step(stmt) == SQLITE_ROW {
+            let projectID = columnText(stmt, 0) ?? ""
+            let ruleSpec: RuleSpec?
+            if let ruleJSON = columnText(stmt, 8), !ruleJSON.isEmpty {
+                do {
+                    ruleSpec = try RuleSpec.fromJSONString(ruleJSON)
+                } catch {
+                    throw SQLiteStoreError.invalidPredicateAST("Failed to decode RuleSpec for project '\(projectID)': \(error.localizedDescription)")
+                }
+            } else {
+                ruleSpec = nil
+            }
             results.append(
                 Project(
-                    id: columnText(stmt, 0) ?? "",
+                    id: projectID,
                     parentID: columnText(stmt, 1),
                     title: columnText(stmt, 2) ?? "",
                     color: columnText(stmt, 3),
-                    sortOrder: Int(sqlite3_column_int64(stmt, 4)),
-                    productivityScore: Int(sqlite3_column_int64(stmt, 5)),
-                    ruleSpecJSON: columnText(stmt, 6),
-                    rulePriority: Int(sqlite3_column_int64(stmt, 7))
+                    icon: columnText(stmt, 4),
+                    pattern: columnText(stmt, 5),
+                    sortOrder: Int(sqlite3_column_int64(stmt, 6)),
+                    productivityScore: Int(sqlite3_column_int64(stmt, 7)),
+                    ruleSpec: ruleSpec,
+                    rulePriority: Int(sqlite3_column_int64(stmt, 9))
                 )
             )
         }
@@ -465,12 +534,20 @@ public final class SQLiteStore {
         defer { sqlite3_finalize(stmt) }
         var results: [Filter] = []
         while sqlite3_step(stmt) == SQLITE_ROW {
+            let filterID = columnText(stmt, 0) ?? ""
+            let filterJSON = columnText(stmt, 3) ?? ""
+            let filterSpec: FilterSpec
+            do {
+                filterSpec = try FilterSpec.fromJSONString(filterJSON)
+            } catch {
+                throw SQLiteStoreError.invalidPredicateAST("Failed to decode FilterSpec for filter '\(filterID)': \(error.localizedDescription)")
+            }
             results.append(
                 Filter(
-                    id: columnText(stmt, 0) ?? "",
+                    id: filterID,
                     parentID: columnText(stmt, 1),
                     title: columnText(stmt, 2) ?? "",
-                    filterSpecJSON: columnText(stmt, 3) ?? "{}",
+                    filterSpec: filterSpec,
                     sortOrder: Int(sqlite3_column_int64(stmt, 4))
                 )
             )
@@ -503,7 +580,7 @@ public final class SQLiteStore {
     public func listAppActivities() throws -> [AppActivity] {
         var stmt: OpaquePointer?
         try prepare(
-            "SELECT id, device_id, application_id, domain, title, path, project_id, start_at, end_at, source, is_deleted FROM app_activities ORDER BY start_at ASC, id ASC;",
+            "SELECT id, device_id, application_id, domain, title, path, project_id, project_assignment_source, is_project_locked, rule_id, start_at, end_at, source, is_deleted FROM app_activities ORDER BY start_at ASC, id ASC;",
             statement: &stmt
         )
         defer { sqlite3_finalize(stmt) }
@@ -518,10 +595,13 @@ public final class SQLiteStore {
                     title: columnText(stmt, 4),
                     path: columnText(stmt, 5),
                     projectID: columnText(stmt, 6),
-                    startAt: columnText(stmt, 7) ?? "",
-                    endAt: columnText(stmt, 8) ?? "",
-                    source: ActivitySource(rawValue: columnText(stmt, 9) ?? "native") ?? .native,
-                    isDeleted: sqlite3_column_int(stmt, 10) != 0
+                    projectAssignmentSource: ProjectAssignmentSource(rawValue: columnText(stmt, 7) ?? "unassigned") ?? .unassigned,
+                    isProjectLocked: sqlite3_column_int(stmt, 8) != 0,
+                    ruleID: columnText(stmt, 9),
+                    startAt: columnText(stmt, 10) ?? "",
+                    endAt: columnText(stmt, 11),
+                    source: ActivitySource(rawValue: columnText(stmt, 12) ?? "native") ?? .native,
+                    isDeleted: sqlite3_column_int(stmt, 13) != 0
                 )
             )
         }
@@ -531,7 +611,7 @@ public final class SQLiteStore {
     public func listTaskActivities() throws -> [TaskActivity] {
         var stmt: OpaquePointer?
         try prepare(
-            "SELECT id, device_id, project_id, title, notes, start_at, end_at, source, is_deleted FROM task_activities ORDER BY start_at ASC, id ASC;",
+            "SELECT id, device_id, project_id, title, notes, start_at, end_at, overlap_policy, source, is_deleted FROM task_activities ORDER BY start_at ASC, id ASC;",
             statement: &stmt
         )
         defer { sqlite3_finalize(stmt) }
@@ -545,9 +625,10 @@ public final class SQLiteStore {
                     title: columnText(stmt, 3) ?? "",
                     notes: columnText(stmt, 4),
                     startAt: columnText(stmt, 5) ?? "",
-                    endAt: columnText(stmt, 6) ?? "",
-                    source: ActivitySource(rawValue: columnText(stmt, 7) ?? "manual") ?? .manual,
-                    isDeleted: sqlite3_column_int(stmt, 8) != 0
+                    endAt: columnText(stmt, 6),
+                    overlapPolicy: OverlapPolicy(rawValue: columnText(stmt, 7) ?? "override_auto") ?? .overrideAuto,
+                    source: ActivitySource(rawValue: columnText(stmt, 8) ?? "manual") ?? .manual,
+                    isDeleted: sqlite3_column_int(stmt, 9) != 0
                 )
             )
         }

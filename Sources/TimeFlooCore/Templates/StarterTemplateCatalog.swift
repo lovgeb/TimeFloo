@@ -92,25 +92,23 @@ public enum StarterTemplateCatalog {
         return allPacks.first { $0.id == normalized }
     }
 
-    private static func encodeRule(_ spec: RuleSpec) -> String {
-        (try? spec.toJSONString()) ?? "{\"conditions\":[],\"match\":\"any\"}"
-    }
-
     public static let softwareEngineeringPack = StarterTemplatePack(
         id: "software-engineering",
         name: "Software Engineering",
         packVersion: "1.0",
         schemaVersion: "1.0",
-        summary: "Hierarchical projects, JSON rules, and saved filters for coding, code review, terminal/DevOps, documentation, and team communication.",
+        summary: "Hierarchical projects, structured v1 AST rules, and saved filters for coding, code review, terminal/DevOps, documentation, and team communication.",
         projects: [
             Project(
                 id: "tpl-se-engineering",
                 parentID: nil,
                 title: "Engineering",
                 color: "#2563EB",
+                icon: "code",
+                pattern: "solid",
                 sortOrder: 0,
                 productivityScore: 2,
-                ruleSpecJSON: nil,
+                ruleSpec: nil,
                 rulePriority: 100
             ),
             Project(
@@ -118,18 +116,22 @@ public enum StarterTemplateCatalog {
                 parentID: "tpl-se-engineering",
                 title: "Coding & IDEs",
                 color: "#1D4ED8",
+                icon: "code",
+                pattern: "diagonal",
                 sortOrder: 1,
                 productivityScore: 2,
-                ruleSpecJSON: encodeRule(
-                    RuleSpec(
-                        match: .any,
-                        conditions: [
-                            RuleCondition(field: .identifier, op: .equals, value: "com.apple.dt.xcode"),
-                            RuleCondition(field: .identifier, op: .equals, value: "com.microsoft.vscode"),
-                            RuleCondition(field: .identifier, op: .prefix, value: "com.jetbrains."),
-                            RuleCondition(field: .identifier, op: .equals, value: "dev.zed.zed"),
-                        ]
-                    )
+                ruleSpec: RuleSpec(
+                    predicate: .any([
+                        .matcher(.stringIn(
+                            field: .applicationIdentifier,
+                            value: [
+                                "com.apple.dt.Xcode",
+                                "com.microsoft.VSCode",
+                                "dev.zed.Zed",
+                            ]
+                        )),
+                        .matcher(.stringOp(field: .applicationIdentifier, op: .prefix, value: "com.jetbrains.")),
+                    ])
                 ),
                 rulePriority: 10
             ),
@@ -138,17 +140,16 @@ public enum StarterTemplateCatalog {
                 parentID: "tpl-se-engineering",
                 title: "Code Review & Git",
                 color: "#0284C7",
+                icon: "git-branch",
+                pattern: "dots",
                 sortOrder: 2,
                 productivityScore: 2,
-                ruleSpecJSON: encodeRule(
-                    RuleSpec(
-                        match: .any,
-                        conditions: [
-                            RuleCondition(field: .hostname, op: .suffix, value: "github.com"),
-                            RuleCondition(field: .hostname, op: .suffix, value: "gitlab.com"),
-                            RuleCondition(field: .identifier, op: .equals, value: "com.github.githubclient"),
-                        ]
-                    )
+                ruleSpec: RuleSpec(
+                    predicate: .any([
+                        .matcher(.domainOp(op: .suffix, value: "github.com")),
+                        .matcher(.domainOp(op: .suffix, value: "gitlab.com")),
+                        .matcher(.stringOp(field: .applicationIdentifier, op: .equals, value: "com.github.GitHubClient")),
+                    ])
                 ),
                 rulePriority: 20
             ),
@@ -157,18 +158,20 @@ public enum StarterTemplateCatalog {
                 parentID: "tpl-se-engineering",
                 title: "Terminal & DevOps",
                 color: "#0F766E",
+                icon: "terminal",
+                pattern: "horizontal",
                 sortOrder: 3,
                 productivityScore: 2,
-                ruleSpecJSON: encodeRule(
-                    RuleSpec(
-                        match: .any,
-                        conditions: [
-                            RuleCondition(field: .identifier, op: .equals, value: "com.apple.terminal"),
-                            RuleCondition(field: .identifier, op: .equals, value: "com.googlecode.iterm2"),
-                            RuleCondition(field: .identifier, op: .equals, value: "com.mitchellh.ghostty"),
-                            RuleCondition(field: .identifier, op: .equals, value: "com.docker.docker"),
+                ruleSpec: RuleSpec(
+                    predicate: .matcher(.stringIn(
+                        field: .applicationIdentifier,
+                        value: [
+                            "com.apple.Terminal",
+                            "com.googlecode.iterm2",
+                            "com.mitchellh.ghostty",
+                            "com.docker.docker",
                         ]
-                    )
+                    ))
                 ),
                 rulePriority: 30
             ),
@@ -177,17 +180,16 @@ public enum StarterTemplateCatalog {
                 parentID: "tpl-se-engineering",
                 title: "Technical Docs & Research",
                 color: "#4F46E5",
+                icon: "book",
+                pattern: "vertical",
                 sortOrder: 4,
                 productivityScore: 1,
-                ruleSpecJSON: encodeRule(
-                    RuleSpec(
-                        match: .any,
-                        conditions: [
-                            RuleCondition(field: .hostname, op: .suffix, value: "developer.apple.com"),
-                            RuleCondition(field: .hostname, op: .suffix, value: "swift.org"),
-                            RuleCondition(field: .hostname, op: .suffix, value: "stackoverflow.com"),
-                        ]
-                    )
+                ruleSpec: RuleSpec(
+                    predicate: .any([
+                        .matcher(.domainOp(op: .suffix, value: "developer.apple.com")),
+                        .matcher(.domainOp(op: .suffix, value: "swift.org")),
+                        .matcher(.domainOp(op: .suffix, value: "stackoverflow.com")),
+                    ])
                 ),
                 rulePriority: 40
             ),
@@ -196,9 +198,11 @@ public enum StarterTemplateCatalog {
                 parentID: nil,
                 title: "Communication",
                 color: "#D97706",
+                icon: "message-square",
+                pattern: "crosshatch",
                 sortOrder: 5,
                 productivityScore: 0,
-                ruleSpecJSON: nil,
+                ruleSpec: nil,
                 rulePriority: 100
             ),
             Project(
@@ -206,16 +210,18 @@ public enum StarterTemplateCatalog {
                 parentID: "tpl-se-communication",
                 title: "Team Chat",
                 color: "#F59E0B",
+                icon: "message-square",
+                pattern: "dots",
                 sortOrder: 6,
                 productivityScore: 0,
-                ruleSpecJSON: encodeRule(
-                    RuleSpec(
-                        match: .any,
-                        conditions: [
-                            RuleCondition(field: .identifier, op: .equals, value: "com.tinyspeck.slackmacgap"),
-                            RuleCondition(field: .identifier, op: .equals, value: "com.hnc.discord"),
+                ruleSpec: RuleSpec(
+                    predicate: .matcher(.stringIn(
+                        field: .applicationIdentifier,
+                        value: [
+                            "com.tinyspeck.slackmacgap",
+                            "com.hnc.Discord",
                         ]
-                    )
+                    ))
                 ),
                 rulePriority: 50
             ),
@@ -224,16 +230,15 @@ public enum StarterTemplateCatalog {
                 parentID: "tpl-se-communication",
                 title: "Meetings",
                 color: "#EA580C",
+                icon: "video",
+                pattern: "diagonal",
                 sortOrder: 7,
                 productivityScore: 0,
-                ruleSpecJSON: encodeRule(
-                    RuleSpec(
-                        match: .any,
-                        conditions: [
-                            RuleCondition(field: .identifier, op: .equals, value: "us.zoom.xos"),
-                            RuleCondition(field: .hostname, op: .suffix, value: "meet.google.com"),
-                        ]
-                    )
+                ruleSpec: RuleSpec(
+                    predicate: .any([
+                        .matcher(.stringOp(field: .applicationIdentifier, op: .equals, value: "us.zoom.xos")),
+                        .matcher(.domainOp(op: .suffix, value: "meet.google.com")),
+                    ])
                 ),
                 rulePriority: 60
             ),
@@ -243,14 +248,31 @@ public enum StarterTemplateCatalog {
                 id: "tpl-se-filter-deep-work",
                 parentID: nil,
                 title: "Deep Engineering Work",
-                filterSpecJSON: "{\"minProductivityScore\":2,\"projectIDs\":[\"tpl-se-coding\",\"tpl-se-code-review\",\"tpl-se-terminal\"]}",
+                filterSpec: FilterSpec(
+                    predicate: .all([
+                        .matcher(.isDeleted(false)),
+                        .matcher(.productivityScoreCompare(op: .gte, value: 2)),
+                        .matcher(.entityIDIn(
+                            field: .projectID,
+                            value: ["tpl-se-coding", "tpl-se-code-review", "tpl-se-terminal"]
+                        )),
+                    ])
+                ),
                 sortOrder: 0
             ),
             Filter(
                 id: "tpl-se-filter-comms",
                 parentID: nil,
                 title: "Meetings & Team Chat",
-                filterSpecJSON: "{\"projectIDs\":[\"tpl-se-chat\",\"tpl-se-meetings\"]}",
+                filterSpec: FilterSpec(
+                    predicate: .all([
+                        .matcher(.isDeleted(false)),
+                        .matcher(.entityIDIn(
+                            field: .projectID,
+                            value: ["tpl-se-chat", "tpl-se-meetings"]
+                        )),
+                    ])
+                ),
                 sortOrder: 1
             ),
         ]
@@ -268,9 +290,11 @@ public enum StarterTemplateCatalog {
                 parentID: nil,
                 title: "Client Delivery",
                 color: "#059669",
+                icon: "briefcase",
+                pattern: "solid",
                 sortOrder: 0,
                 productivityScore: 2,
-                ruleSpecJSON: nil,
+                ruleSpec: nil,
                 rulePriority: 100
             ),
             Project(
@@ -278,18 +302,22 @@ public enum StarterTemplateCatalog {
                 parentID: "tpl-cc-delivery",
                 title: "Strategy & Deliverables",
                 color: "#10B981",
+                icon: "file-text",
+                pattern: "diagonal",
                 sortOrder: 1,
                 productivityScore: 2,
-                ruleSpecJSON: encodeRule(
-                    RuleSpec(
-                        match: .any,
-                        conditions: [
-                            RuleCondition(field: .identifier, op: .equals, value: "com.apple.iwork.keynote"),
-                            RuleCondition(field: .identifier, op: .equals, value: "com.apple.iwork.numbers"),
-                            RuleCondition(field: .hostname, op: .suffix, value: "docs.google.com"),
-                            RuleCondition(field: .hostname, op: .suffix, value: "notion.so"),
-                        ]
-                    )
+                ruleSpec: RuleSpec(
+                    predicate: .any([
+                        .matcher(.stringIn(
+                            field: .applicationIdentifier,
+                            value: [
+                                "com.apple.iWork.Keynote",
+                                "com.apple.iWork.Numbers",
+                            ]
+                        )),
+                        .matcher(.domainOp(op: .suffix, value: "docs.google.com")),
+                        .matcher(.domainOp(op: .suffix, value: "notion.so")),
+                    ])
                 ),
                 rulePriority: 10
             ),
@@ -298,17 +326,16 @@ public enum StarterTemplateCatalog {
                 parentID: "tpl-cc-delivery",
                 title: "Client Calls & Workshops",
                 color: "#0D9488",
+                icon: "video",
+                pattern: "dots",
                 sortOrder: 2,
                 productivityScore: 2,
-                ruleSpecJSON: encodeRule(
-                    RuleSpec(
-                        match: .any,
-                        conditions: [
-                            RuleCondition(field: .identifier, op: .equals, value: "us.zoom.xos"),
-                            RuleCondition(field: .hostname, op: .suffix, value: "meet.google.com"),
-                            RuleCondition(field: .hostname, op: .suffix, value: "teams.microsoft.com"),
-                        ]
-                    )
+                ruleSpec: RuleSpec(
+                    predicate: .any([
+                        .matcher(.stringOp(field: .applicationIdentifier, op: .equals, value: "us.zoom.xos")),
+                        .matcher(.domainOp(op: .suffix, value: "meet.google.com")),
+                        .matcher(.domainOp(op: .suffix, value: "teams.microsoft.com")),
+                    ])
                 ),
                 rulePriority: 20
             ),
@@ -317,9 +344,11 @@ public enum StarterTemplateCatalog {
                 parentID: nil,
                 title: "Business Operations",
                 color: "#6366F1",
+                icon: "folder",
+                pattern: "horizontal",
                 sortOrder: 3,
                 productivityScore: 1,
-                ruleSpecJSON: nil,
+                ruleSpec: nil,
                 rulePriority: 100
             ),
             Project(
@@ -327,17 +356,21 @@ public enum StarterTemplateCatalog {
                 parentID: "tpl-cc-ops",
                 title: "Email & Scheduling",
                 color: "#8B5CF6",
+                icon: "calendar",
+                pattern: "vertical",
                 sortOrder: 4,
                 productivityScore: 1,
-                ruleSpecJSON: encodeRule(
-                    RuleSpec(
-                        match: .any,
-                        conditions: [
-                            RuleCondition(field: .identifier, op: .equals, value: "com.apple.mail"),
-                            RuleCondition(field: .identifier, op: .equals, value: "com.apple.ical"),
-                            RuleCondition(field: .hostname, op: .suffix, value: "calendar.google.com"),
-                        ]
-                    )
+                ruleSpec: RuleSpec(
+                    predicate: .any([
+                        .matcher(.stringIn(
+                            field: .applicationIdentifier,
+                            value: [
+                                "com.apple.mail",
+                                "com.apple.iCal",
+                            ]
+                        )),
+                        .matcher(.domainOp(op: .suffix, value: "calendar.google.com")),
+                    ])
                 ),
                 rulePriority: 30
             ),
@@ -346,16 +379,15 @@ public enum StarterTemplateCatalog {
                 parentID: "tpl-cc-ops",
                 title: "Proposals & Invoicing",
                 color: "#7C3AED",
+                icon: "receipt",
+                pattern: "crosshatch",
                 sortOrder: 5,
                 productivityScore: 1,
-                ruleSpecJSON: encodeRule(
-                    RuleSpec(
-                        match: .any,
-                        conditions: [
-                            RuleCondition(field: .hostname, op: .suffix, value: "stripe.com"),
-                            RuleCondition(field: .hostname, op: .suffix, value: "quickbooks.intuit.com"),
-                        ]
-                    )
+                ruleSpec: RuleSpec(
+                    predicate: .any([
+                        .matcher(.domainOp(op: .suffix, value: "stripe.com")),
+                        .matcher(.domainOp(op: .suffix, value: "quickbooks.intuit.com")),
+                    ])
                 ),
                 rulePriority: 40
             ),
@@ -365,14 +397,30 @@ public enum StarterTemplateCatalog {
                 id: "tpl-cc-filter-billable",
                 parentID: nil,
                 title: "Billable Client Delivery",
-                filterSpecJSON: "{\"projectIDs\":[\"tpl-cc-strategy\",\"tpl-cc-calls\"]}",
+                filterSpec: FilterSpec(
+                    predicate: .all([
+                        .matcher(.isDeleted(false)),
+                        .matcher(.entityIDIn(
+                            field: .projectID,
+                            value: ["tpl-cc-strategy", "tpl-cc-calls"]
+                        )),
+                    ])
+                ),
                 sortOrder: 0
             ),
             Filter(
                 id: "tpl-cc-filter-ops",
                 parentID: nil,
                 title: "Admin & Operations",
-                filterSpecJSON: "{\"projectIDs\":[\"tpl-cc-email\",\"tpl-cc-invoicing\"]}",
+                filterSpec: FilterSpec(
+                    predicate: .all([
+                        .matcher(.isDeleted(false)),
+                        .matcher(.entityIDIn(
+                            field: .projectID,
+                            value: ["tpl-cc-email", "tpl-cc-invoicing"]
+                        )),
+                    ])
+                ),
                 sortOrder: 1
             ),
         ]
@@ -390,9 +438,11 @@ public enum StarterTemplateCatalog {
                 parentID: nil,
                 title: "Design",
                 color: "#EC4899",
+                icon: "palette",
+                pattern: "solid",
                 sortOrder: 0,
                 productivityScore: 2,
-                ruleSpecJSON: nil,
+                ruleSpec: nil,
                 rulePriority: 100
             ),
             Project(
@@ -400,17 +450,21 @@ public enum StarterTemplateCatalog {
                 parentID: "tpl-pd-design",
                 title: "UI & Prototyping",
                 color: "#DB2777",
+                icon: "layout",
+                pattern: "diagonal",
                 sortOrder: 1,
                 productivityScore: 2,
-                ruleSpecJSON: encodeRule(
-                    RuleSpec(
-                        match: .any,
-                        conditions: [
-                            RuleCondition(field: .identifier, op: .equals, value: "com.figma.desktop"),
-                            RuleCondition(field: .hostname, op: .suffix, value: "figma.com"),
-                            RuleCondition(field: .identifier, op: .equals, value: "com.bohemiancoding.sketch3"),
-                        ]
-                    )
+                ruleSpec: RuleSpec(
+                    predicate: .any([
+                        .matcher(.stringIn(
+                            field: .applicationIdentifier,
+                            value: [
+                                "com.figma.Desktop",
+                                "com.bohemiancoding.sketch3",
+                            ]
+                        )),
+                        .matcher(.domainOp(op: .suffix, value: "figma.com")),
+                    ])
                 ),
                 rulePriority: 10
             ),
@@ -419,9 +473,11 @@ public enum StarterTemplateCatalog {
                 parentID: nil,
                 title: "Product Planning",
                 color: "#0EA5E9",
+                icon: "compass",
+                pattern: "horizontal",
                 sortOrder: 2,
                 productivityScore: 2,
-                ruleSpecJSON: nil,
+                ruleSpec: nil,
                 rulePriority: 100
             ),
             Project(
@@ -429,17 +485,16 @@ public enum StarterTemplateCatalog {
                 parentID: "tpl-pd-product",
                 title: "Specs & Roadmaps",
                 color: "#0284C7",
+                icon: "book",
+                pattern: "dots",
                 sortOrder: 3,
                 productivityScore: 2,
-                ruleSpecJSON: encodeRule(
-                    RuleSpec(
-                        match: .any,
-                        conditions: [
-                            RuleCondition(field: .hostname, op: .suffix, value: "linear.app"),
-                            RuleCondition(field: .hostname, op: .suffix, value: "notion.so"),
-                            RuleCondition(field: .hostname, op: .suffix, value: "miro.com"),
-                        ]
-                    )
+                ruleSpec: RuleSpec(
+                    predicate: .any([
+                        .matcher(.domainOp(op: .suffix, value: "linear.app")),
+                        .matcher(.domainOp(op: .suffix, value: "notion.so")),
+                        .matcher(.domainOp(op: .suffix, value: "miro.com")),
+                    ])
                 ),
                 rulePriority: 20
             ),
@@ -449,7 +504,15 @@ public enum StarterTemplateCatalog {
                 id: "tpl-pd-filter-maker",
                 parentID: nil,
                 title: "Design & Spec Maker Time",
-                filterSpecJSON: "{\"projectIDs\":[\"tpl-pd-ui\",\"tpl-pd-specs\"]}",
+                filterSpec: FilterSpec(
+                    predicate: .all([
+                        .matcher(.isDeleted(false)),
+                        .matcher(.entityIDIn(
+                            field: .projectID,
+                            value: ["tpl-pd-ui", "tpl-pd-specs"]
+                        )),
+                    ])
+                ),
                 sortOrder: 0
             ),
         ]
