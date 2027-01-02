@@ -53,10 +53,13 @@ gh api repos/lovgeb/TimeFloo/rules/branches/main
 Once Phase 1 CI workflows are active and reporting check runs on pull requests:
 
 1. Find the exact check-run names reported on a recent PR commit:
+
    ```bash
    gh api repos/lovgeb/TimeFloo/commits/<commit-sha>/check-runs --jq '.check_runs[].name'
    ```
+
 2. Add a `required_status_checks` entry to the `rules` array in `.github/rulesets/main.json` in a pull request:
+
    ```json
    {
      "type": "required_status_checks",
@@ -71,6 +74,7 @@ Once Phase 1 CI workflows are active and reporting check runs on pull requests:
      }
    }
    ```
+
 3. Validate locally with `python3 -m json.tool .github/rulesets/main.json` and `./scripts/apply-branch-ruleset.sh --dry-run`.
 4. After the PR merges, a maintainer runs `./scripts/apply-branch-ruleset.sh` and verifies with `gh api repos/lovgeb/TimeFloo/rules/branches/main`.
 
