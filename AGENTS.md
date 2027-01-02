@@ -35,6 +35,7 @@ This repository (`lovgeb/TimeFloo`) is a **public, open-source** project. All hu
 - **Local verification**: Before opening or updating a pull request, run `python3 scripts/validate_schemas.py`, validate the ruleset JSON (`python3 -m json.tool .github/rulesets/main.json > /dev/null`), and check the apply script (`bash -n scripts/apply-branch-ruleset.sh && ./scripts/apply-branch-ruleset.sh --dry-run`).
 - **Swift discipline**: Keep `TimeFlooCore` pure and platform-agnostic (no `AppKit`/`SwiftUI` imports in core domain/storage/rule logic). Add unit tests for rule matching, idle coalescing, and idempotent `ImportBatch` deduplication. Once `Package.swift` exists, verify changes locally with `swift build -j 4` and `swift test -j 4` to match the CI `swift-build-and-test` job.
 - **Fact vs. assumption**: Clearly label observed API/OS behavior versus inferred or planned behavior in docs and PR descriptions.
+- **macOS UI shell & privacy consent**: Every PR implementing or modifying macOS UI surfaces must follow [`docs/MACOS_UI_SHELL_SPEC.md`](docs/MACOS_UI_SHELL_SPEC.md) (compact 3-control menu-bar popover, 3-tab main window, zero-permission first-run empty state, inline unassigned-app triage, dry-run rule audit preview, and dedicated `Privacy & Optional Sensors` sheet with plain-language macOS 27.3 disclosures and non-blocking graceful degradation).
 
 ### User-Facing Accessibility
 
