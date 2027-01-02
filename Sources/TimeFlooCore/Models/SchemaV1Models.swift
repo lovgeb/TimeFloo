@@ -15,6 +15,33 @@ public enum ActivitySource: String, Codable, Equatable, Hashable, Sendable, Case
     case externalExport = "external_export"
 }
 
+public enum BillingStatus: String, Codable, Equatable, Hashable, Sendable, CaseIterable {
+    case undetermined
+    case nonBillable = "non_billable"
+    case billable
+    case billed
+    case paid
+
+    /// Returns true when the status represents billable client work (unbilled, billed, or paid).
+    public var isBillable: Bool {
+        switch self {
+        case .billable, .billed, .paid:
+            return true
+        case .undetermined, .nonBillable:
+            return false
+        }
+    }
+}
+
+public enum ProjectPattern: String, Codable, Equatable, Hashable, Sendable, CaseIterable {
+    case solid
+    case diagonal
+    case dots
+    case horizontal
+    case crosshatch
+    case vertical
+}
+
 public enum ProjectAssignmentSource: String, Codable, Equatable, Hashable, Sendable, CaseIterable {
     case unassigned
     case rule
@@ -106,11 +133,15 @@ public struct Project: Codable, Equatable, Hashable, Sendable {
     public let title: String
     public let color: String?
     public let icon: String?
-    public let pattern: String?
+    public let pattern: ProjectPattern?
     public let sortOrder: Int
     public let productivityScore: Int
     public let ruleSpec: RuleSpec?
     public let rulePriority: Int
+    public let defaultBillingStatus: BillingStatus?
+    public let hourlyRateMinor: Int?
+    public let currencyCode: String?
+    public let clientName: String?
 
     public init(
         id: String,
@@ -118,11 +149,15 @@ public struct Project: Codable, Equatable, Hashable, Sendable {
         title: String,
         color: String? = nil,
         icon: String? = nil,
-        pattern: String? = nil,
-        sortOrder: Int,
-        productivityScore: Int,
+        pattern: ProjectPattern? = nil,
+        sortOrder: Int = 0,
+        productivityScore: Int = 0,
         ruleSpec: RuleSpec? = nil,
-        rulePriority: Int
+        rulePriority: Int = 0,
+        defaultBillingStatus: BillingStatus? = nil,
+        hourlyRateMinor: Int? = nil,
+        currencyCode: String? = nil,
+        clientName: String? = nil
     ) {
         self.id = id
         self.parentID = parentID
@@ -134,6 +169,10 @@ public struct Project: Codable, Equatable, Hashable, Sendable {
         self.productivityScore = productivityScore
         self.ruleSpec = ruleSpec
         self.rulePriority = rulePriority
+        self.defaultBillingStatus = defaultBillingStatus
+        self.hourlyRateMinor = hourlyRateMinor
+        self.currencyCode = currencyCode
+        self.clientName = clientName
     }
 }
 
@@ -174,6 +213,7 @@ public struct AppActivity: Codable, Equatable, Hashable, Sendable {
     public let startAt: String
     public let endAt: String?
     public let source: ActivitySource
+    public let billingStatus: BillingStatus?
     public let isDeleted: Bool
 
     private enum CodingKeys: String, CodingKey {
@@ -191,6 +231,7 @@ public struct AppActivity: Codable, Equatable, Hashable, Sendable {
         case startAt
         case endAt
         case source
+        case billingStatus
         case isDeleted
     }
 
@@ -206,8 +247,9 @@ public struct AppActivity: Codable, Equatable, Hashable, Sendable {
         isProjectLocked: Bool = false,
         ruleID: String? = nil,
         startAt: String,
-        endAt: String?,
+        endAt: String? = nil,
         source: ActivitySource,
+        billingStatus: BillingStatus? = nil,
         isDeleted: Bool = false
     ) {
         self.kind = "app_activity"
@@ -224,6 +266,7 @@ public struct AppActivity: Codable, Equatable, Hashable, Sendable {
         self.startAt = startAt
         self.endAt = endAt
         self.source = source
+        self.billingStatus = billingStatus
         self.isDeleted = isDeleted
     }
 
@@ -243,6 +286,7 @@ public struct AppActivity: Codable, Equatable, Hashable, Sendable {
         self.startAt = try container.decode(String.self, forKey: .startAt)
         self.endAt = try container.decodeIfPresent(String.self, forKey: .endAt)
         self.source = try container.decode(ActivitySource.self, forKey: .source)
+        self.billingStatus = try container.decodeIfPresent(BillingStatus.self, forKey: .billingStatus)
         self.isDeleted = try container.decode(Bool.self, forKey: .isDeleted)
     }
 
@@ -263,7 +307,12 @@ public struct AppActivity: Codable, Equatable, Hashable, Sendable {
         // endAt is a required property in activity-session.schema.json with type ["string", "null"]
         try container.encode(endAt, forKey: .endAt)
         try container.encode(source, forKey: .source)
+        try container.encodeIfPresent(billingStatus, forKey: .billingStatus)
         try container.encode(isDeleted, forKey: .isDeleted)
+    }
+
+    public func effectiveBillingStatus(project: Project?) -> BillingStatus? {
+        BillingResolver.effectiveStatus(activityStatus: billingStatus, project: project)
     }
 }
 
@@ -278,6 +327,7 @@ public struct TaskActivity: Codable, Equatable, Hashable, Sendable {
     public let endAt: String?
     public let overlapPolicy: OverlapPolicy
     public let source: ActivitySource
+    public let billingStatus: BillingStatus?
     public let isDeleted: Bool
 
     private enum CodingKeys: String, CodingKey {
@@ -291,6 +341,7 @@ public struct TaskActivity: Codable, Equatable, Hashable, Sendable {
         case endAt
         case overlapPolicy
         case source
+        case billingStatus
         case isDeleted
     }
 
@@ -301,9 +352,10 @@ public struct TaskActivity: Codable, Equatable, Hashable, Sendable {
         title: String,
         notes: String? = nil,
         startAt: String,
-        endAt: String?,
+        endAt: String? = nil,
         overlapPolicy: OverlapPolicy = .overrideAuto,
         source: ActivitySource,
+        billingStatus: BillingStatus? = nil,
         isDeleted: Bool = false
     ) {
         self.kind = "task_activity"
@@ -316,6 +368,7 @@ public struct TaskActivity: Codable, Equatable, Hashable, Sendable {
         self.endAt = endAt
         self.overlapPolicy = overlapPolicy
         self.source = source
+        self.billingStatus = billingStatus
         self.isDeleted = isDeleted
     }
 
@@ -331,6 +384,7 @@ public struct TaskActivity: Codable, Equatable, Hashable, Sendable {
         self.endAt = try container.decodeIfPresent(String.self, forKey: .endAt)
         self.overlapPolicy = try container.decodeIfPresent(OverlapPolicy.self, forKey: .overlapPolicy) ?? .overrideAuto
         self.source = try container.decode(ActivitySource.self, forKey: .source)
+        self.billingStatus = try container.decodeIfPresent(BillingStatus.self, forKey: .billingStatus)
         self.isDeleted = try container.decode(Bool.self, forKey: .isDeleted)
     }
 
@@ -347,9 +401,16 @@ public struct TaskActivity: Codable, Equatable, Hashable, Sendable {
         try container.encode(endAt, forKey: .endAt)
         try container.encode(overlapPolicy, forKey: .overlapPolicy)
         try container.encode(source, forKey: .source)
+        try container.encodeIfPresent(billingStatus, forKey: .billingStatus)
         try container.encode(isDeleted, forKey: .isDeleted)
     }
+
+    public func effectiveBillingStatus(project: Project?) -> BillingStatus? {
+        BillingResolver.effectiveStatus(activityStatus: billingStatus, project: project)
+    }
 }
+
+public typealias ActivitySession = ActivityRecord
 
 public enum ActivityRecord: Codable, Equatable, Hashable, Sendable {
     case app(AppActivity)
@@ -393,6 +454,10 @@ public struct DailyEntry: Codable, Equatable, Hashable, Sendable {
     public let categoryHint: String?
     public let durationSeconds: Int
     public let sessionCount: Int?
+    public let billingStatus: BillingStatus?
+    public let billableDurationSeconds: Int?
+    public let billableAmountMinor: Int?
+    public let currencyCode: String?
     public let reviewStatus: ReviewStatus
     public let ocrMetadata: OCRMetadata?
 
@@ -403,6 +468,10 @@ public struct DailyEntry: Codable, Equatable, Hashable, Sendable {
         case categoryHint
         case durationSeconds
         case sessionCount
+        case billingStatus
+        case billableDurationSeconds
+        case billableAmountMinor
+        case currencyCode
         case reviewStatus
         case ocrMetadata
     }
@@ -414,6 +483,10 @@ public struct DailyEntry: Codable, Equatable, Hashable, Sendable {
         categoryHint: String? = nil,
         durationSeconds: Int,
         sessionCount: Int? = nil,
+        billingStatus: BillingStatus? = nil,
+        billableDurationSeconds: Int? = nil,
+        billableAmountMinor: Int? = nil,
+        currencyCode: String? = nil,
         reviewStatus: ReviewStatus = .unverified,
         ocrMetadata: OCRMetadata? = nil
     ) {
@@ -423,6 +496,10 @@ public struct DailyEntry: Codable, Equatable, Hashable, Sendable {
         self.categoryHint = categoryHint
         self.durationSeconds = durationSeconds
         self.sessionCount = sessionCount
+        self.billingStatus = billingStatus
+        self.billableDurationSeconds = billableDurationSeconds
+        self.billableAmountMinor = billableAmountMinor
+        self.currencyCode = currencyCode
         self.reviewStatus = reviewStatus
         self.ocrMetadata = ocrMetadata
     }
@@ -435,6 +512,10 @@ public struct DailyEntry: Codable, Equatable, Hashable, Sendable {
         self.categoryHint = try container.decodeIfPresent(String.self, forKey: .categoryHint)
         self.durationSeconds = try container.decode(Int.self, forKey: .durationSeconds)
         self.sessionCount = try container.decodeIfPresent(Int.self, forKey: .sessionCount)
+        self.billingStatus = try container.decodeIfPresent(BillingStatus.self, forKey: .billingStatus)
+        self.billableDurationSeconds = try container.decodeIfPresent(Int.self, forKey: .billableDurationSeconds)
+        self.billableAmountMinor = try container.decodeIfPresent(Int.self, forKey: .billableAmountMinor)
+        self.currencyCode = try container.decodeIfPresent(String.self, forKey: .currencyCode)
         self.reviewStatus = try container.decodeIfPresent(ReviewStatus.self, forKey: .reviewStatus) ?? .unverified
         self.ocrMetadata = try container.decodeIfPresent(OCRMetadata.self, forKey: .ocrMetadata)
     }

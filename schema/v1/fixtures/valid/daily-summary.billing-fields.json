@@ -1,0 +1,65 @@
+{
+  "schemaVersion": "1.0",
+  "date": "2026-01-15",
+  "timeZone": "UTC",
+  "device": {
+    "id": "dev-macos-1",
+    "globalID": "11111111-2222-3333-4444-555555555555",
+    "platform": "macos",
+    "displayName": "Work Mac",
+    "lastSeenAt": "2026-01-15T18:00:00Z"
+  },
+  "source": "native",
+  "reconciliationMode": "task_precedence_union",
+  "totalDurationSeconds": 10800,
+  "overlapAdjustedSeconds": 0,
+  "idleDurationSeconds": 300,
+  "reviewStatus": "verified",
+  "entries": [
+    {
+      "projectID": "proj-acme-retainer",
+      "durationSeconds": 3600,
+      "sessionCount": 2,
+      "billingStatus": "billable",
+      "billableDurationSeconds": 3600,
+      "billableAmountMinor": 15000,
+      "currencyCode": "USD"
+    },
+    {
+      "projectID": "proj-berlin-api",
+      "durationSeconds": 1800,
+      "sessionCount": 1,
+      "billingStatus": "billed",
+      "billableDurationSeconds": 1800,
+      "billableAmountMinor": 6000,
+      "currencyCode": "EUR"
+    },
+    {
+      "projectID": "proj-paid-audit",
+      "durationSeconds": 1800,
+      "sessionCount": 1,
+      "billingStatus": "paid",
+      "billableDurationSeconds": 1800,
+      "billableAmountMinor": 9000,
+      "currencyCode": "GBP"
+    },
+    {
+      "projectID": "proj-internal",
+      "durationSeconds": 1800,
+      "sessionCount": 1,
+      "billingStatus": "non_billable",
+      "billableDurationSeconds": 0,
+      "billableAmountMinor": 0,
+      "currencyCode": null
+    },
+    {
+      "domain": "docs.example.com",
+      "durationSeconds": 1800,
+      "sessionCount": 1,
+      "billingStatus": "undetermined",
+      "billableDurationSeconds": null,
+      "billableAmountMinor": null,
+      "currencyCode": null
+    }
+  ]
+}

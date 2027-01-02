@@ -49,5 +49,9 @@ let package = Package(
             name: "TimeFlooCoreTests",
             dependencies: ["TimeFlooCore", "TimeFlooCLILib"]
         ),
+        .testTarget(
+            name: "TimeFlooCLITests",
+            dependencies: ["TimeFlooCLILib", "TimeFlooCore"]
+        ),
     ]
 )

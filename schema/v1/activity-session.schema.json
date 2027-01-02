@@ -17,6 +17,10 @@
       "type": "string",
       "enum": ["native", "shortcut", "ocr", "manual", "biome", "external_export"]
     },
+    "BillingStatus": {
+      "type": "string",
+      "enum": ["undetermined", "non_billable", "billable", "billed", "paid"]
+    },
     "ProjectAssignmentSource": {
       "type": "string",
       "enum": ["unassigned", "rule", "manual", "imported"],
@@ -96,7 +100,33 @@
           "default": null,
           "description": "Structured rule predicate AST matching applicationIdentifier, hostname-only domain, optional title/path, platform, or source."
         },
-        "rulePriority": { "type": "integer", "minimum": 0 }
+        "rulePriority": { "type": "integer", "minimum": 0 },
+        "defaultBillingStatus": {
+          "anyOf": [
+            { "$ref": "#/$defs/BillingStatus" },
+            { "type": "null" }
+          ],
+          "default": null,
+          "description": "Optional default billing status inherited by activities linked to this project when they omit billingStatus."
+        },
+        "hourlyRateMinor": {
+          "type": ["integer", "null"],
+          "minimum": 0,
+          "default": null,
+          "description": "Optional default hourly rate in non-negative integer minor currency units (for example, cents)."
+        },
+        "currencyCode": {
+          "type": ["string", "null"],
+          "pattern": "^[A-Z]{3}$",
+          "default": null,
+          "description": "Optional ISO 4217 three-letter uppercase currency code (for example, 'USD', 'EUR')."
+        },
+        "clientName": {
+          "type": ["string", "null"],
+          "minLength": 1,
+          "default": null,
+          "description": "Optional client name associated with this project for billing reports."
+        }
       }
     },
     "Filter": {
@@ -163,6 +193,14 @@
           "description": "ISO 8601 end timestamp; null marks an open (in-progress) app session."
         },
         "source": { "$ref": "#/$defs/ActivitySource" },
+        "billingStatus": {
+          "anyOf": [
+            { "$ref": "#/$defs/BillingStatus" },
+            { "type": "null" }
+          ],
+          "default": null,
+          "description": "Optional per-activity billing status override; when null or omitted, falls back to Project.defaultBillingStatus at query time."
+        },
         "isDeleted": { "type": "boolean", "default": false }
       }
     },
@@ -190,6 +228,14 @@
           "description": "Overlap reconciliation policy against concurrent AppActivity intervals; defaults to 'override_auto' so manual timers take precedence without double-counting."
         },
         "source": { "$ref": "#/$defs/ActivitySource" },
+        "billingStatus": {
+          "anyOf": [
+            { "$ref": "#/$defs/BillingStatus" },
+            { "type": "null" }
+          ],
+          "default": null,
+          "description": "Optional per-activity billing status override; when null or omitted, falls back to Project.defaultBillingStatus at query time."
+        },
         "isDeleted": { "type": "boolean", "default": false }
       }
     }

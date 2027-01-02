@@ -1,0 +1,23 @@
+{
+  "id": "proj-acme-retainer",
+  "parentID": null,
+  "title": "Acme Retainer",
+  "color": "#2F80ED",
+  "icon": "briefcase",
+  "pattern": "solid",
+  "sortOrder": 1,
+  "productivityScore": 2,
+  "rulePriority": 10,
+  "ruleSpec": {
+    "schemaVersion": "1.0",
+    "predicate": {
+      "field": "domain",
+      "op": "suffix",
+      "value": "acme.example"
+    }
+  },
+  "defaultBillingStatus": "billable",
+  "hourlyRateMinor": 15000,
+  "currencyCode": "USD",
+  "clientName": "Acme Corp"
+}

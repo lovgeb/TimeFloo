@@ -169,6 +169,32 @@
           "minimum": 0,
           "default": null
         },
+        "billingStatus": {
+          "anyOf": [
+            { "$ref": "activity-session.schema.json#/$defs/BillingStatus" },
+            { "type": "null" }
+          ],
+          "default": null,
+          "description": "Optional effective billing status for this daily summary entry."
+        },
+        "billableDurationSeconds": {
+          "type": ["integer", "null"],
+          "minimum": 0,
+          "default": null,
+          "description": "Optional billable duration in seconds for this daily summary entry."
+        },
+        "billableAmountMinor": {
+          "type": ["integer", "null"],
+          "minimum": 0,
+          "default": null,
+          "description": "Optional billable amount in non-negative integer minor currency units paired with currencyCode."
+        },
+        "currencyCode": {
+          "type": ["string", "null"],
+          "pattern": "^[A-Z]{3}$",
+          "default": null,
+          "description": "Optional ISO 4217 three-letter uppercase currency code (for example, 'USD', 'EUR')."
+        },
         "reviewStatus": {
           "$ref": "#/$defs/ReviewStatus",
           "default": "unverified",

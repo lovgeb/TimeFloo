@@ -13,6 +13,7 @@ public enum SQLiteStoreError: Error, LocalizedError, Equatable {
     case prepareFailed(String)
     case stepFailed(String)
     case invalidPredicateAST(String)
+    case invalidField(String)
     case openSessionInHistoricalImport(activityID: String)
 
     public var errorDescription: String? {
@@ -22,6 +23,7 @@ public enum SQLiteStoreError: Error, LocalizedError, Equatable {
         case .prepareFailed(let msg): return "SQLite prepare failed: \(msg)"
         case .stepFailed(let msg): return "SQLite step failed: \(msg)"
         case .invalidPredicateAST(let msg): return "Invalid predicate AST JSON in SQLite store: \(msg)"
+        case .invalidField(let msg): return "Invalid field: \(msg)"
         case .openSessionInHistoricalImport(let id):
             return "Historical ImportBatch contains open session '\(id)' with endAt: null, which is rejected per import-batch.schema.json."
         }
@@ -103,7 +105,11 @@ public final class SQLiteStore {
             sort_order INTEGER NOT NULL,
             productivity_score INTEGER NOT NULL,
             rule_spec_json TEXT,
-            rule_priority INTEGER NOT NULL
+            rule_priority INTEGER NOT NULL,
+            default_billing_status TEXT,
+            hourly_rate_minor INTEGER CHECK (hourly_rate_minor IS NULL OR hourly_rate_minor >= 0),
+            currency_code TEXT,
+            client_name TEXT
         );
 
         CREATE TABLE IF NOT EXISTS filters (
@@ -128,6 +134,7 @@ public final class SQLiteStore {
             start_at TEXT NOT NULL,
             end_at TEXT,
             source TEXT NOT NULL,
+            billing_status TEXT,
             is_deleted INTEGER NOT NULL DEFAULT 0
         );
 
@@ -141,6 +148,7 @@ public final class SQLiteStore {
             end_at TEXT,
             overlap_policy TEXT NOT NULL DEFAULT 'override_auto',
             source TEXT NOT NULL,
+            billing_status TEXT,
             is_deleted INTEGER NOT NULL DEFAULT 0
         );
 
@@ -337,7 +345,24 @@ public final class SQLiteStore {
         try stepDone(stmt)
     }
 
+    @discardableResult
+    public func ingestImportBatch(_ batch: ImportBatch) throws -> Bool {
+        switch try commitImportBatch(batch) {
+        case .committed:
+            return true
+        case .alreadyImported:
+            return false
+        }
+    }
+
     public func upsertProject(_ project: Project) throws {
+        if let rate = project.hourlyRateMinor, rate < 0 {
+            throw SQLiteStoreError.invalidField("hourlyRateMinor must be non-negative.")
+        }
+        if let code = project.currencyCode, !BillingResolver.isValidCurrencyCode(code) {
+            throw SQLiteStoreError.invalidField("currencyCode '\(code)' must be an ISO 4217 three-letter uppercase code.")
+        }
+
         let canonicalRuleJSON: String?
         if let ruleSpec = project.ruleSpec {
             do {
@@ -352,8 +377,12 @@ public final class SQLiteStore {
         var stmt: OpaquePointer?
         try prepare(
             """
-            INSERT INTO projects (id, parent_id, title, color, icon, pattern, sort_order, productivity_score, rule_spec_json, rule_priority)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO projects (
+                id, parent_id, title, color, icon, pattern, sort_order, productivity_score,
+                rule_spec_json, rule_priority, default_billing_status,
+                hourly_rate_minor, currency_code, client_name
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(id) DO UPDATE SET
                 parent_id = excluded.parent_id,
                 title = excluded.title,
@@ -363,7 +392,11 @@ public final class SQLiteStore {
                 sort_order = excluded.sort_order,
                 productivity_score = excluded.productivity_score,
                 rule_spec_json = excluded.rule_spec_json,
-                rule_priority = excluded.rule_priority;
+                rule_priority = excluded.rule_priority,
+                default_billing_status = excluded.default_billing_status,
+                hourly_rate_minor = excluded.hourly_rate_minor,
+                currency_code = excluded.currency_code,
+                client_name = excluded.client_name;
             """,
             statement: &stmt
         )
@@ -373,11 +406,15 @@ public final class SQLiteStore {
         bindText(stmt, index: 3, value: project.title)
         bindOptionalText(stmt, index: 4, value: project.color)
         bindOptionalText(stmt, index: 5, value: project.icon)
-        bindOptionalText(stmt, index: 6, value: project.pattern)
+        bindOptionalText(stmt, index: 6, value: project.pattern?.rawValue)
         sqlite3_bind_int64(stmt, 7, Int64(project.sortOrder))
         sqlite3_bind_int64(stmt, 8, Int64(project.productivityScore))
         bindOptionalText(stmt, index: 9, value: canonicalRuleJSON)
         sqlite3_bind_int64(stmt, 10, Int64(project.rulePriority))
+        bindOptionalText(stmt, index: 11, value: project.defaultBillingStatus?.rawValue)
+        bindOptionalInt(stmt, index: 12, value: project.hourlyRateMinor)
+        bindOptionalText(stmt, index: 13, value: project.currencyCode)
+        bindOptionalText(stmt, index: 14, value: project.clientName)
         try stepDone(stmt)
     }
 
@@ -416,8 +453,8 @@ public final class SQLiteStore {
         try prepare(
             """
             INSERT OR REPLACE INTO app_activities
-                (id, device_id, application_id, domain, title, path, project_id, project_assignment_source, is_project_locked, rule_id, start_at, end_at, source, is_deleted)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+                (id, device_id, application_id, domain, title, path, project_id, project_assignment_source, is_project_locked, rule_id, start_at, end_at, source, billing_status, is_deleted)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
             """,
             statement: &stmt
         )
@@ -435,7 +472,8 @@ public final class SQLiteStore {
         bindText(stmt, index: 11, value: activity.startAt)
         bindOptionalText(stmt, index: 12, value: activity.endAt)
         bindText(stmt, index: 13, value: activity.source.rawValue)
-        sqlite3_bind_int(stmt, 14, activity.isDeleted ? 1 : 0)
+        bindOptionalText(stmt, index: 14, value: activity.billingStatus?.rawValue)
+        sqlite3_bind_int(stmt, 15, activity.isDeleted ? 1 : 0)
         try stepDone(stmt)
     }
 
@@ -444,8 +482,8 @@ public final class SQLiteStore {
         try prepare(
             """
             INSERT OR REPLACE INTO task_activities
-                (id, device_id, project_id, title, notes, start_at, end_at, overlap_policy, source, is_deleted)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+                (id, device_id, project_id, title, notes, start_at, end_at, overlap_policy, source, billing_status, is_deleted)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
             """,
             statement: &stmt
         )
@@ -459,7 +497,8 @@ public final class SQLiteStore {
         bindOptionalText(stmt, index: 7, value: activity.endAt)
         bindText(stmt, index: 8, value: activity.overlapPolicy.rawValue)
         bindText(stmt, index: 9, value: activity.source.rawValue)
-        sqlite3_bind_int(stmt, 10, activity.isDeleted ? 1 : 0)
+        bindOptionalText(stmt, index: 10, value: activity.billingStatus?.rawValue)
+        sqlite3_bind_int(stmt, 11, activity.isDeleted ? 1 : 0)
         try stepDone(stmt)
     }
 
@@ -490,7 +529,13 @@ public final class SQLiteStore {
     public func listProjects() throws -> [Project] {
         var stmt: OpaquePointer?
         try prepare(
-            "SELECT id, parent_id, title, color, icon, pattern, sort_order, productivity_score, rule_spec_json, rule_priority FROM projects ORDER BY sort_order ASC, id ASC;",
+            """
+            SELECT id, parent_id, title, color, icon, pattern, sort_order, productivity_score,
+                   rule_spec_json, rule_priority, default_billing_status, hourly_rate_minor,
+                   currency_code, client_name
+            FROM projects
+            ORDER BY sort_order ASC, id ASC;
+            """,
             statement: &stmt
         )
         defer { sqlite3_finalize(stmt) }
@@ -507,6 +552,7 @@ public final class SQLiteStore {
             } else {
                 ruleSpec = nil
             }
+            let rate: Int? = sqlite3_column_type(stmt, 11) == SQLITE_NULL ? nil : Int(sqlite3_column_int64(stmt, 11))
             results.append(
                 Project(
                     id: projectID,
@@ -514,15 +560,31 @@ public final class SQLiteStore {
                     title: columnText(stmt, 2) ?? "",
                     color: columnText(stmt, 3),
                     icon: columnText(stmt, 4),
-                    pattern: columnText(stmt, 5),
+                    pattern: columnText(stmt, 5).flatMap(ProjectPattern.init(rawValue:)),
                     sortOrder: Int(sqlite3_column_int64(stmt, 6)),
                     productivityScore: Int(sqlite3_column_int64(stmt, 7)),
                     ruleSpec: ruleSpec,
-                    rulePriority: Int(sqlite3_column_int64(stmt, 9))
+                    rulePriority: Int(sqlite3_column_int64(stmt, 9)),
+                    defaultBillingStatus: columnText(stmt, 10).flatMap(BillingStatus.init(rawValue:)),
+                    hourlyRateMinor: rate,
+                    currencyCode: columnText(stmt, 12),
+                    clientName: columnText(stmt, 13)
                 )
             )
         }
         return results
+    }
+
+    public func fetchProjectsByID() throws -> [String: Project] {
+        Dictionary(uniqueKeysWithValues: try listProjects().map { ($0.id, $0) })
+    }
+
+    public func fetchFiltersByID() throws -> [String: Filter] {
+        Dictionary(uniqueKeysWithValues: try listFilters().map { ($0.id, $0) })
+    }
+
+    public func fetchApplicationsByID() throws -> [String: Application] {
+        Dictionary(uniqueKeysWithValues: try listApplications().map { ($0.id, $0) })
     }
 
     public func listFilters() throws -> [Filter] {
@@ -580,7 +642,7 @@ public final class SQLiteStore {
     public func listAppActivities() throws -> [AppActivity] {
         var stmt: OpaquePointer?
         try prepare(
-            "SELECT id, device_id, application_id, domain, title, path, project_id, project_assignment_source, is_project_locked, rule_id, start_at, end_at, source, is_deleted FROM app_activities ORDER BY start_at ASC, id ASC;",
+            "SELECT id, device_id, application_id, domain, title, path, project_id, project_assignment_source, is_project_locked, rule_id, start_at, end_at, source, billing_status, is_deleted FROM app_activities ORDER BY start_at ASC, id ASC;",
             statement: &stmt
         )
         defer { sqlite3_finalize(stmt) }
@@ -601,7 +663,8 @@ public final class SQLiteStore {
                     startAt: columnText(stmt, 10) ?? "",
                     endAt: columnText(stmt, 11),
                     source: ActivitySource(rawValue: columnText(stmt, 12) ?? "native") ?? .native,
-                    isDeleted: sqlite3_column_int(stmt, 13) != 0
+                    billingStatus: columnText(stmt, 13).flatMap(BillingStatus.init(rawValue:)),
+                    isDeleted: sqlite3_column_int(stmt, 14) != 0
                 )
             )
         }
@@ -611,7 +674,7 @@ public final class SQLiteStore {
     public func listTaskActivities() throws -> [TaskActivity] {
         var stmt: OpaquePointer?
         try prepare(
-            "SELECT id, device_id, project_id, title, notes, start_at, end_at, overlap_policy, source, is_deleted FROM task_activities ORDER BY start_at ASC, id ASC;",
+            "SELECT id, device_id, project_id, title, notes, start_at, end_at, overlap_policy, source, billing_status, is_deleted FROM task_activities ORDER BY start_at ASC, id ASC;",
             statement: &stmt
         )
         defer { sqlite3_finalize(stmt) }
@@ -628,11 +691,229 @@ public final class SQLiteStore {
                     endAt: columnText(stmt, 6),
                     overlapPolicy: OverlapPolicy(rawValue: columnText(stmt, 7) ?? "override_auto") ?? .overrideAuto,
                     source: ActivitySource(rawValue: columnText(stmt, 8) ?? "manual") ?? .manual,
-                    isDeleted: sqlite3_column_int(stmt, 9) != 0
+                    billingStatus: columnText(stmt, 9).flatMap(BillingStatus.init(rawValue:)),
+                    isDeleted: sqlite3_column_int(stmt, 10) != 0
                 )
             )
         }
         return results
+    }
+
+    // MARK: - Billing Queries & Bulk Updates
+
+    private struct RawActivityRecord {
+        let kind: ActivityKind
+        let id: String
+        let label: String
+        let projectID: String?
+        let startAt: String
+        let endAt: String?
+        let explicitBillingStatus: BillingStatus?
+    }
+
+    private func fetchActiveActivityRecords(appsByID: [String: Application]) throws -> [RawActivityRecord] {
+        var records: [RawActivityRecord] = []
+
+        for activity in try listAppActivities() where !activity.isDeleted {
+            let appName = appsByID[activity.applicationID]?.displayName ?? activity.applicationID
+            let label: String
+            if let title = activity.title, !title.isEmpty {
+                label = "\(appName) - \(title)"
+            } else if let domain = activity.domain, !domain.isEmpty {
+                label = "\(appName) (\(domain))"
+            } else {
+                label = appName
+            }
+            records.append(
+                RawActivityRecord(
+                    kind: .appActivity,
+                    id: activity.id,
+                    label: label,
+                    projectID: activity.projectID,
+                    startAt: activity.startAt,
+                    endAt: activity.endAt,
+                    explicitBillingStatus: activity.billingStatus
+                )
+            )
+        }
+
+        for activity in try listTaskActivities() where !activity.isDeleted {
+            records.append(
+                RawActivityRecord(
+                    kind: .taskActivity,
+                    id: activity.id,
+                    label: activity.title,
+                    projectID: activity.projectID,
+                    startAt: activity.startAt,
+                    endAt: activity.endAt,
+                    explicitBillingStatus: activity.billingStatus
+                )
+            )
+        }
+
+        return records.sorted { lhs, rhs in
+            if lhs.startAt != rhs.startAt { return lhs.startAt < rhs.startAt }
+            if lhs.kind.rawValue != rhs.kind.rawValue { return lhs.kind.rawValue < rhs.kind.rawValue }
+            return lhs.id < rhs.id
+        }
+    }
+
+    private func matchesFilter(
+        record: RawActivityRecord,
+        project: Project?,
+        effectiveStatus: BillingStatus?,
+        filter: BillingFilter
+    ) -> Bool {
+        if let filterStatus = filter.billingStatus {
+            let normalizedStatus = effectiveStatus ?? .undetermined
+            if normalizedStatus != filterStatus { return false }
+        }
+        if let projectID = filter.projectID, record.projectID != projectID { return false }
+        if let clientName = filter.clientName, project?.clientName != clientName { return false }
+        if let startAfter = filter.startAfter {
+            if let afterDate = BillingResolver.parseISO8601(startAfter),
+               let recordStart = BillingResolver.parseISO8601(record.startAt) {
+                if recordStart < afterDate { return false }
+            } else if record.startAt < startAfter {
+                return false
+            }
+        }
+        if let endBefore = filter.endBefore {
+            guard let recordEndAt = record.endAt else { return false }
+            if let beforeDate = BillingResolver.parseISO8601(endBefore),
+               let recordEnd = BillingResolver.parseISO8601(recordEndAt) {
+                if recordEnd > beforeDate { return false }
+            } else if recordEndAt > endBefore {
+                return false
+            }
+        }
+        return true
+    }
+
+    public func queryBillingReport(filter: BillingFilter = BillingFilter()) throws -> BillingReport {
+        let projectsByID = try fetchProjectsByID()
+        let appsByID = try fetchApplicationsByID()
+        let records = try fetchActiveActivityRecords(appsByID: appsByID)
+
+        var entries: [BillingExportEntry] = []
+        for record in records {
+            let project = record.projectID.flatMap { projectsByID[$0] }
+            let effectiveStatus = BillingResolver.effectiveStatus(
+                activityStatus: record.explicitBillingStatus,
+                project: project
+            )
+            guard matchesFilter(record: record, project: project, effectiveStatus: effectiveStatus, filter: filter) else {
+                continue
+            }
+            let duration = BillingResolver.durationSeconds(startAt: record.startAt, endAt: record.endAt)
+            let isBillable = effectiveStatus?.isBillable ?? false
+            let billableDuration = isBillable ? duration : 0
+            let rate = project?.hourlyRateMinor
+            let currency = project?.currencyCode
+            let amount: Int? = (billableDuration > 0 && rate != nil && currency != nil)
+                ? BillingResolver.billableAmountMinor(durationSeconds: billableDuration, hourlyRateMinor: rate!)
+                : nil
+
+            entries.append(
+                BillingExportEntry(
+                    kind: record.kind,
+                    id: record.id,
+                    label: record.label,
+                    projectID: record.projectID,
+                    projectTitle: project?.title,
+                    clientName: project?.clientName,
+                    startAt: record.startAt,
+                    endAt: record.endAt,
+                    durationSeconds: duration,
+                    billingStatus: effectiveStatus,
+                    billableDurationSeconds: billableDuration,
+                    hourlyRateMinor: rate,
+                    billableAmountMinor: amount,
+                    currencyCode: currency
+                )
+            )
+        }
+        return BillingResolver.buildReport(entries: entries)
+    }
+
+    public func previewBulkBillingStatusUpdate(
+        filter: BillingFilter,
+        targetStatus: BillingStatus
+    ) throws -> BillingUpdatePreview {
+        let projectsByID = try fetchProjectsByID()
+        let appsByID = try fetchApplicationsByID()
+        let records = try fetchActiveActivityRecords(appsByID: appsByID)
+
+        var items: [BillingUpdateItem] = []
+        for record in records {
+            let project = record.projectID.flatMap { projectsByID[$0] }
+            let effectiveStatus = BillingResolver.effectiveStatus(
+                activityStatus: record.explicitBillingStatus,
+                project: project
+            )
+            guard matchesFilter(record: record, project: project, effectiveStatus: effectiveStatus, filter: filter) else {
+                continue
+            }
+            let duration = BillingResolver.durationSeconds(startAt: record.startAt, endAt: record.endAt)
+            items.append(
+                BillingUpdateItem(
+                    kind: record.kind,
+                    id: record.id,
+                    label: record.label,
+                    projectID: record.projectID,
+                    currentExplicitStatus: record.explicitBillingStatus,
+                    currentEffectiveStatus: effectiveStatus,
+                    targetStatus: targetStatus,
+                    durationSeconds: duration
+                )
+            )
+        }
+        return BillingUpdatePreview(
+            dryRun: true,
+            targetStatus: targetStatus,
+            matchedCount: items.count,
+            updatedCount: 0,
+            items: items
+        )
+    }
+
+    public func applyBulkBillingStatusUpdate(
+        filter: BillingFilter,
+        targetStatus: BillingStatus
+    ) throws -> BillingUpdatePreview {
+        let preview = try previewBulkBillingStatusUpdate(filter: filter, targetStatus: targetStatus)
+        guard !preview.items.isEmpty else {
+            return BillingUpdatePreview(dryRun: false, targetStatus: targetStatus, matchedCount: 0, updatedCount: 0, items: [])
+        }
+        try execute("BEGIN IMMEDIATE;")
+        do {
+            var updateAppStmt: OpaquePointer?
+            var updateTaskStmt: OpaquePointer?
+            try prepare("UPDATE app_activities SET billing_status = ? WHERE id = ?;", statement: &updateAppStmt)
+            defer { sqlite3_finalize(updateAppStmt) }
+            try prepare("UPDATE task_activities SET billing_status = ? WHERE id = ?;", statement: &updateTaskStmt)
+            defer { sqlite3_finalize(updateTaskStmt) }
+
+            for item in preview.items {
+                let stmt = item.kind == .appActivity ? updateAppStmt : updateTaskStmt
+                sqlite3_reset(stmt)
+                sqlite3_clear_bindings(stmt)
+                bindText(stmt, index: 1, value: targetStatus.rawValue)
+                bindText(stmt, index: 2, value: item.id)
+                try stepDone(stmt)
+            }
+            try execute("COMMIT;")
+        } catch {
+            _ = try? execute("ROLLBACK;")
+            throw error
+        }
+        return BillingUpdatePreview(
+            dryRun: false,
+            targetStatus: targetStatus,
+            matchedCount: preview.items.count,
+            updatedCount: preview.items.count,
+            items: preview.items
+        )
     }
 
     public func importBatchCount() throws -> Int {
@@ -724,6 +1005,14 @@ public final class SQLiteStore {
     private func bindOptionalText(_ stmt: OpaquePointer?, index: Int32, value: String?) {
         if let value {
             sqlite3_bind_text(stmt, index, value, -1, sqliteTransient)
+        } else {
+            sqlite3_bind_null(stmt, index)
+        }
+    }
+
+    private func bindOptionalInt(_ stmt: OpaquePointer?, index: Int32, value: Int?) {
+        if let value {
+            sqlite3_bind_int64(stmt, index, Int64(value))
         } else {
             sqlite3_bind_null(stmt, index)
         }

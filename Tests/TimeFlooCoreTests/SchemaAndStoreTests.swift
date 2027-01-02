@@ -34,7 +34,7 @@ final class SchemaAndStoreTests: XCTestCase {
             title: "Engineering",
             color: "#2563EB",
             icon: "code",
-            pattern: "diagonal",
+            pattern: .diagonal,
             sortOrder: 0,
             productivityScore: 2,
             ruleSpec: RuleSpec(
@@ -137,7 +137,7 @@ final class SchemaAndStoreTests: XCTestCase {
         XCTAssertEqual(decoded.supersedesBatchID, "batch-0")
         XCTAssertEqual(decoded.recordCount, 3)
         XCTAssertEqual(decoded.projects[0].icon, "code")
-        XCTAssertEqual(decoded.projects[0].pattern, "diagonal")
+        XCTAssertEqual(decoded.projects[0].pattern, .diagonal)
         XCTAssertEqual(decoded.dailySummaries[0].reconciliationMode, .taskPrecedenceUnion)
         XCTAssertEqual(decoded.dailySummaries[0].overlapAdjustedSeconds, 300)
         XCTAssertEqual(decoded.dailySummaries[0].reviewStatus, .verified)
@@ -264,7 +264,7 @@ final class SchemaAndStoreTests: XCTestCase {
             title: "Docs",
             color: "#2563EB",
             icon: "book",
-            pattern: "dots",
+            pattern: .dots,
             sortOrder: 0,
             productivityScore: 1,
             ruleSpec: RuleSpec(predicate: .matcher(.domainOp(op: .suffix, value: "swift.org"))),

@@ -6,7 +6,7 @@ public struct CLIExecutionResult: Equatable, Sendable {
     public let stdout: String
     public let stderr: String
 
-    public init(exitCode: Int32, stdout: String, stderr: String) {
+    public init(exitCode: Int32, stdout: String = "", stderr: String = "") {
         self.exitCode = exitCode
         self.stdout = stdout
         self.stderr = stderr
@@ -67,6 +67,18 @@ public enum TimeFlooCLIRunner {
                 default:
                     throw CLIError.usage("Unknown import subcommand '\(args[1])'. Expected 'timing'.")
                 }
+            case "export":
+                return BillingCLI.runExport(Array(args.dropFirst()))
+            case "billing":
+                guard args.count >= 2 else {
+                    throw CLIError.usage("Missing subcommand for 'billing'. Expected 'update'.")
+                }
+                switch args[1] {
+                case "update":
+                    return BillingCLI.runBillingUpdate(Array(args.dropFirst(2)))
+                default:
+                    throw CLIError.usage("Unknown billing subcommand '\(args[1])'. Expected 'update'.")
+                }
             default:
                 throw CLIError.usage("Unknown command '\(args[0])'.")
             }
@@ -84,7 +96,12 @@ public enum TimeFlooCLIRunner {
           timefloo templates list [--json]
           timefloo templates init <pack-id> --db <sqlite-path> [--dry-run] [--json]
           timefloo import timing <file-path> --db <sqlite-path> [--format auto|json|csv] [--device-id <id>] [--dry-run] [--include-titles] [--include-paths] [--json]
+          timefloo export --db <path> [--format <csv|json|markdown>] [--billing-status <status>] [--project <id>] [--client <name>] [--from <iso8601>] [--to <iso8601>] [--output <path>]
+          timefloo billing update --db <path> --set-status <status> [--billing-status <status>] [--project <id>] [--client <name>] [--from <iso8601>] [--to <iso8601>] [--dry-run | --apply] [--format <text|json>]
           timefloo --help
+
+        Billing statuses:
+          undetermined, non_billable, billable, billed, paid
         """
     }
 
