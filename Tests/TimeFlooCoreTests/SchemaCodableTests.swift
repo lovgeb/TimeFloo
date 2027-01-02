@@ -10,15 +10,23 @@ final class SchemaCodableTests: XCTestCase {
     }()
     private let decoder = JSONDecoder()
 
-    func testProjectRoundTripWithBillingFields() throws {
+    func testProjectRoundTripWithBillingFieldsAndStructuredRuleSpec() throws {
+        let ruleSpec = RuleSpec(
+            predicate: .all([
+                .matcher(.domainOp(op: .suffix, value: "acme.example")),
+                .matcher(.platformEquals(value: .macos))
+            ])
+        )
         let project = Project(
             id: "proj-acme",
             parentID: nil,
             title: "Acme Consulting",
             color: "#3366FF",
+            icon: "briefcase",
+            pattern: .diagonal,
             sortOrder: 1,
             productivityScore: 2,
-            ruleSpecJSON: "{\"hostname\":\"acme.example\"}",
+            ruleSpec: ruleSpec,
             rulePriority: 10,
             defaultBillingStatus: .billable,
             hourlyRateMinor: 15000,
@@ -29,6 +37,9 @@ final class SchemaCodableTests: XCTestCase {
         let data = try encoder.encode(project)
         let decoded = try decoder.decode(Project.self, from: data)
         XCTAssertEqual(decoded, project)
+        XCTAssertEqual(decoded.icon, "briefcase")
+        XCTAssertEqual(decoded.pattern, .diagonal)
+        XCTAssertEqual(decoded.ruleSpec, ruleSpec)
         XCTAssertEqual(decoded.defaultBillingStatus, .billable)
         XCTAssertEqual(decoded.hourlyRateMinor, 15000)
         XCTAssertEqual(decoded.currencyCode, "USD")
@@ -222,5 +233,113 @@ final class SchemaCodableTests: XCTestCase {
         XCTAssertEqual(batch.projects.count, 1)
         XCTAssertNil(batch.projects[0].defaultBillingStatus)
         XCTAssertEqual(batch.activities.count, 1)
+    }
+
+    func testNullableEndAtEncodesExplicitNullForSchemaCompliance() throws {
+        let openApp = AppActivity(
+            id: "app-open-1",
+            deviceID: "dev-1",
+            applicationID: "app-xcode",
+            projectID: "proj-1",
+            projectAssignmentSource: .manual,
+            isProjectLocked: true,
+            ruleID: nil,
+            startAt: "2027-01-01T09:00:00Z",
+            endAt: nil,
+            source: .native,
+            billingStatus: .billable
+        )
+        let appData = try encoder.encode(openApp)
+        let appJSON = String(decoding: appData, as: UTF8.self)
+        XCTAssertTrue(appJSON.contains("\"endAt\":null"), "Expected explicit null endAt in \(appJSON)")
+        XCTAssertEqual(try decoder.decode(AppActivity.self, from: appData), openApp)
+
+        let openTask = TaskActivity(
+            id: "task-open-1",
+            deviceID: "dev-1",
+            projectID: "proj-1",
+            title: "Running timer",
+            startAt: "2027-01-01T10:00:00Z",
+            endAt: nil,
+            overlapPolicy: .overrideAuto,
+            source: .manual,
+            billingStatus: .billable
+        )
+        let taskData = try encoder.encode(openTask)
+        let taskJSON = String(decoding: taskData, as: UTF8.self)
+        XCTAssertTrue(taskJSON.contains("\"endAt\":null"), "Expected explicit null endAt in \(taskJSON)")
+        XCTAssertEqual(try decoder.decode(TaskActivity.self, from: taskData), openTask)
+    }
+
+    func testDecodeOfficialSchemaV1ValidFixtures() throws {
+        let repoRoot = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let validDir = repoRoot.appendingPathComponent("schema/v1/fixtures/valid", isDirectory: true)
+
+        // Project with structured RuleSpec
+        let projectRuleData = try Data(contentsOf: validDir.appendingPathComponent("project-with-rule-spec.json"))
+        let projectWithRule = try decoder.decode(Project.self, from: projectRuleData)
+        XCTAssertNotNil(projectWithRule.ruleSpec)
+        XCTAssertEqual(try decoder.decode(Project.self, from: encoder.encode(projectWithRule)), projectWithRule)
+
+        // Project with billing fields + icon + pattern + RuleSpec
+        let projectBillingData = try Data(contentsOf: validDir.appendingPathComponent("project-billing-fields.json"))
+        let projectWithBilling = try decoder.decode(Project.self, from: projectBillingData)
+        XCTAssertEqual(projectWithBilling.icon, "briefcase")
+        XCTAssertEqual(projectWithBilling.pattern, .solid)
+        XCTAssertEqual(projectWithBilling.defaultBillingStatus, .billable)
+        XCTAssertEqual(projectWithBilling.hourlyRateMinor, 15000)
+        XCTAssertEqual(projectWithBilling.currencyCode, "USD")
+        XCTAssertEqual(projectWithBilling.clientName, "Acme Corp")
+
+        // Filter with structured FilterSpec
+        let filterData = try Data(contentsOf: validDir.appendingPathComponent("filter-with-filter-spec.json"))
+        let filter = try decoder.decode(Filter.self, from: filterData)
+        XCTAssertEqual(filter.filterSpec.schemaVersion, "1.0")
+        XCTAssertEqual(try decoder.decode(Filter.self, from: encoder.encode(filter)), filter)
+
+        // AppActivity with projectAssignmentSource / isProjectLocked / ruleID / billingStatus
+        let appBillingData = try Data(contentsOf: validDir.appendingPathComponent("activity-session.app-activity-billing.json"))
+        let appSession = try decoder.decode(ActivitySession.self, from: appBillingData)
+        guard case .app(let appAct) = appSession else {
+            return XCTFail("Expected AppActivity")
+        }
+        XCTAssertEqual(appAct.projectAssignmentSource, .rule)
+        XCTAssertEqual(appAct.isProjectLocked, false)
+        XCTAssertEqual(appAct.ruleID, "rule-acme-domain")
+        XCTAssertEqual(appAct.billingStatus, .billed)
+
+        // TaskActivity with overlapPolicy & billingStatus
+        let taskBillingData = try Data(contentsOf: validDir.appendingPathComponent("activity-session.task-activity-billing.json"))
+        let taskSession = try decoder.decode(ActivitySession.self, from: taskBillingData)
+        guard case .task(let taskAct) = taskSession else {
+            return XCTFail("Expected TaskActivity")
+        }
+        XCTAssertEqual(taskAct.overlapPolicy, .overrideAuto)
+        XCTAssertEqual(taskAct.billingStatus, .paid)
+
+        // DailyUsageSummary with OCR metadata & reviewStatus
+        let ocrData = try Data(contentsOf: validDir.appendingPathComponent("daily-summary.ocr-metadata.json"))
+        let ocrSummary = try decoder.decode(DailyUsageSummary.self, from: ocrData)
+        XCTAssertNotNil(ocrSummary.reviewStatus)
+        XCTAssertNotNil(ocrSummary.ocrMetadata)
+        XCTAssertEqual(try decoder.decode(DailyUsageSummary.self, from: encoder.encode(ocrSummary)), ocrSummary)
+
+        // DailyUsageSummary with reconciliationMode, overlapAdjustedSeconds, and billing fields
+        let billingSummaryData = try Data(contentsOf: validDir.appendingPathComponent("daily-summary.billing-fields.json"))
+        let billingSummary = try decoder.decode(DailyUsageSummary.self, from: billingSummaryData)
+        XCTAssertEqual(billingSummary.reconciliationMode, .taskPrecedenceUnion)
+        XCTAssertEqual(billingSummary.overlapAdjustedSeconds, 0)
+        XCTAssertEqual(billingSummary.reviewStatus, .verified)
+        XCTAssertEqual(billingSummary.entries.count, 5)
+
+        // ImportBatch with replacementMode and supersedesBatchID
+        let replaceBatchData = try Data(contentsOf: validDir.appendingPathComponent("import-batch.replace-by-day.json"))
+        let replaceBatch = try decoder.decode(ImportBatch.self, from: replaceBatchData)
+        XCTAssertEqual(replaceBatch.replacementMode, .replaceByDay)
+        XCTAssertNotNil(replaceBatch.supersedesBatchID)
+        XCTAssertEqual(try decoder.decode(ImportBatch.self, from: encoder.encode(replaceBatch)), replaceBatch)
     }
 }

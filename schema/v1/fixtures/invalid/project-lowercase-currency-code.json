@@ -1,0 +1,11 @@
+{
+  "id": "proj-lowercase-currency",
+  "title": "Lowercase Currency Project",
+  "sortOrder": 0,
+  "productivityScore": 1,
+  "rulePriority": 0,
+  "defaultBillingStatus": "billable",
+  "hourlyRateMinor": 15000,
+  "currencyCode": "usd",
+  "clientName": "Acme Corp"
+}

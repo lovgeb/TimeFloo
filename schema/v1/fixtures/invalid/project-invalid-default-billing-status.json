@@ -1,0 +1,8 @@
+{
+  "id": "proj-invalid-billing-status",
+  "title": "Invalid Billing Status Project",
+  "sortOrder": 0,
+  "productivityScore": 1,
+  "rulePriority": 0,
+  "defaultBillingStatus": "invoiced"
+}

@@ -242,4 +242,112 @@ final class BillingExportAndStoreTests: XCTestCase {
         XCTAssertEqual(report.entries.count, 1)
         XCTAssertNil(report.entries[0].billingStatus)
     }
+
+    func testSQLitePersistsStructuredSpecsOptionalFieldsAndNullableEndAt() throws {
+        let store = try SQLiteStore(path: dbPath)
+        try store.upsertDevice(
+            Device(
+                id: "dev-mac",
+                globalID: "00000000-0000-4000-8000-000000000003",
+                platform: .macos,
+                displayName: "Work Mac",
+                lastSeenAt: "2027-01-01T18:00:00Z"
+            )
+        )
+        try store.upsertApplication(
+            Application(
+                id: "app-safari",
+                platform: .macos,
+                identifier: "com.apple.Safari",
+                displayName: "Safari"
+            )
+        )
+
+        let ruleSpec = RuleSpec(
+            predicate: .all([
+                .matcher(.stringOp(field: .applicationIdentifier, op: .equals, value: "com.apple.Safari")),
+                .matcher(.domainOp(op: .suffix, value: "acme.example"))
+            ])
+        )
+        let project = Project(
+            id: "proj-structured",
+            title: "Acme Web",
+            color: "#2F80ED",
+            icon: "code",
+            pattern: .crosshatch,
+            sortOrder: 1,
+            productivityScore: 2,
+            ruleSpec: ruleSpec,
+            rulePriority: 5,
+            defaultBillingStatus: .billable,
+            hourlyRateMinor: 18000,
+            currencyCode: "USD",
+            clientName: "Acme Corp"
+        )
+        try store.upsertProject(project)
+
+        let filterSpec = FilterSpec(
+            predicate: .all([
+                .matcher(.isDeleted(value: false)),
+                .matcher(.relativeDatePreset(preset: .last7Days, timeZone: "UTC"))
+            ])
+        )
+        let savedFilter = Filter(
+            id: "filter-recent",
+            title: "Recent Active",
+            filterSpec: filterSpec,
+            sortOrder: 1
+        )
+        try store.upsertFilter(savedFilter)
+
+        // Open (in-progress) app activity with endAt == nil
+        try store.upsertAppActivity(
+            AppActivity(
+                id: "act-open",
+                deviceID: "dev-mac",
+                applicationID: "app-safari",
+                domain: "acme.example",
+                projectID: "proj-structured",
+                projectAssignmentSource: .rule,
+                isProjectLocked: true,
+                ruleID: "rule-acme",
+                startAt: "2027-01-01T16:00:00Z",
+                endAt: nil,
+                source: .native,
+                billingStatus: nil
+            )
+        )
+        // Running manual task timer with endAt == nil and explicit overlapPolicy
+        try store.upsertTaskActivity(
+            TaskActivity(
+                id: "task-running",
+                deviceID: "dev-mac",
+                projectID: "proj-structured",
+                title: "Live debugging",
+                startAt: "2027-01-01T16:15:00Z",
+                endAt: nil,
+                overlapPolicy: .parallelAdditive,
+                source: .manual,
+                billingStatus: .billable
+            )
+        )
+
+        let fetchedProjects = try store.fetchProjectsByID()
+        XCTAssertEqual(fetchedProjects["proj-structured"], project)
+
+        let fetchedFilters = try store.fetchFiltersByID()
+        XCTAssertEqual(fetchedFilters["filter-recent"], savedFilter)
+
+        let report = try store.queryBillingReport()
+        XCTAssertEqual(report.entries.count, 2)
+        XCTAssertNil(report.entries[0].endAt)
+        XCTAssertEqual(report.entries[0].durationSeconds, 0)
+        XCTAssertEqual(report.entries[0].billingStatus, .billable)
+        XCTAssertNil(report.entries[1].endAt)
+        XCTAssertEqual(report.entries[1].durationSeconds, 0)
+
+        // endBefore filter excludes open activities without endAt
+        let bounded = try store.queryBillingReport(filter: BillingFilter(endBefore: "2027-01-01T17:00:00Z"))
+        XCTAssertTrue(bounded.entries.isEmpty)
+    }
 }

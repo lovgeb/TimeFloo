@@ -1,5 +1,9 @@
 import Foundation
+#if canImport(SQLite3)
+import SQLite3
+#else
 import CSQLite
+#endif
 
 private let SQLITE_TRANSIENT_DESTRUCTOR = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 
@@ -24,6 +28,13 @@ public final class SQLiteStore {
     private var db: OpaquePointer?
     public let path: String
 
+    private let jsonEncoder: JSONEncoder = {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        return encoder
+    }()
+    private let jsonDecoder = JSONDecoder()
+
     public init(path: String) throws {
         self.path = path
         var handle: OpaquePointer?
@@ -47,7 +58,9 @@ public final class SQLiteStore {
 
     private func configurePragmas() throws {
         try execute("PRAGMA foreign_keys = ON;")
-        try execute("PRAGMA journal_mode = WAL;")
+        if path != ":memory:" {
+            try execute("PRAGMA journal_mode = WAL;")
+        }
     }
 
     public func journalMode() throws -> String {
@@ -85,6 +98,8 @@ public final class SQLiteStore {
             parent_id TEXT REFERENCES projects(id),
             title TEXT NOT NULL,
             color TEXT,
+            icon TEXT,
+            pattern TEXT,
             sort_order INTEGER NOT NULL DEFAULT 0,
             productivity_score INTEGER NOT NULL DEFAULT 0,
             rule_spec_json TEXT,
@@ -111,8 +126,11 @@ public final class SQLiteStore {
             title TEXT,
             path TEXT,
             project_id TEXT REFERENCES projects(id),
+            project_assignment_source TEXT,
+            is_project_locked INTEGER,
+            rule_id TEXT,
             start_at TEXT NOT NULL,
-            end_at TEXT NOT NULL,
+            end_at TEXT,
             source TEXT NOT NULL,
             billing_status TEXT,
             is_deleted INTEGER NOT NULL DEFAULT 0
@@ -125,7 +143,8 @@ public final class SQLiteStore {
             title TEXT NOT NULL,
             notes TEXT,
             start_at TEXT NOT NULL,
-            end_at TEXT NOT NULL,
+            end_at TEXT,
+            overlap_policy TEXT,
             source TEXT NOT NULL,
             billing_status TEXT,
             is_deleted INTEGER NOT NULL DEFAULT 0
@@ -137,6 +156,8 @@ public final class SQLiteStore {
             device_id TEXT NOT NULL,
             source TEXT NOT NULL,
             file_hash TEXT NOT NULL,
+            replacement_mode TEXT,
+            supersedes_batch_id TEXT,
             imported_at TEXT NOT NULL,
             record_count INTEGER NOT NULL,
             UNIQUE(device_id, source, file_hash)
@@ -195,17 +216,27 @@ public final class SQLiteStore {
             throw SQLiteStoreError.invalidField("currencyCode '\(code)' must be an ISO 4217 three-letter uppercase code.")
         }
 
+        let encodedRuleSpec: String?
+        if let ruleSpec = project.ruleSpec {
+            let data = try jsonEncoder.encode(ruleSpec)
+            encodedRuleSpec = String(decoding: data, as: UTF8.self)
+        } else {
+            encodedRuleSpec = nil
+        }
+
         let sql = """
         INSERT INTO projects (
-            id, parent_id, title, color, sort_order, productivity_score,
+            id, parent_id, title, color, icon, pattern, sort_order, productivity_score,
             rule_spec_json, rule_priority, default_billing_status,
             hourly_rate_minor, currency_code, client_name
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(id) DO UPDATE SET
             parent_id = excluded.parent_id,
             title = excluded.title,
             color = excluded.color,
+            icon = excluded.icon,
+            pattern = excluded.pattern,
             sort_order = excluded.sort_order,
             productivity_score = excluded.productivity_score,
             rule_spec_json = excluded.rule_spec_json,
@@ -221,14 +252,37 @@ public final class SQLiteStore {
         bindOptionalText(stmt, 2, project.parentID)
         bindText(stmt, 3, project.title)
         bindOptionalText(stmt, 4, project.color)
-        sqlite3_bind_int64(stmt, 5, Int64(project.sortOrder))
-        sqlite3_bind_int64(stmt, 6, Int64(project.productivityScore))
-        bindOptionalText(stmt, 7, project.ruleSpecJSON)
-        sqlite3_bind_int64(stmt, 8, Int64(project.rulePriority))
-        bindOptionalText(stmt, 9, project.defaultBillingStatus?.rawValue)
-        bindOptionalInt(stmt, 10, project.hourlyRateMinor)
-        bindOptionalText(stmt, 11, project.currencyCode)
-        bindOptionalText(stmt, 12, project.clientName)
+        bindOptionalText(stmt, 5, project.icon)
+        bindOptionalText(stmt, 6, project.pattern?.rawValue)
+        sqlite3_bind_int64(stmt, 7, Int64(project.sortOrder))
+        sqlite3_bind_int64(stmt, 8, Int64(project.productivityScore))
+        bindOptionalText(stmt, 9, encodedRuleSpec)
+        sqlite3_bind_int64(stmt, 10, Int64(project.rulePriority))
+        bindOptionalText(stmt, 11, project.defaultBillingStatus?.rawValue)
+        bindOptionalInt(stmt, 12, project.hourlyRateMinor)
+        bindOptionalText(stmt, 13, project.currencyCode)
+        bindOptionalText(stmt, 14, project.clientName)
+        try stepDone(stmt)
+    }
+
+    public func upsertFilter(_ filter: Filter) throws {
+        let encodedFilterSpec = String(decoding: try jsonEncoder.encode(filter.filterSpec), as: UTF8.self)
+        let sql = """
+        INSERT INTO filters (id, parent_id, title, filter_spec_json, sort_order)
+        VALUES (?, ?, ?, ?, ?)
+        ON CONFLICT(id) DO UPDATE SET
+            parent_id = excluded.parent_id,
+            title = excluded.title,
+            filter_spec_json = excluded.filter_spec_json,
+            sort_order = excluded.sort_order;
+        """
+        let stmt = try prepare(sql)
+        defer { sqlite3_finalize(stmt) }
+        bindText(stmt, 1, filter.id)
+        bindOptionalText(stmt, 2, filter.parentID)
+        bindText(stmt, 3, filter.title)
+        bindText(stmt, 4, encodedFilterSpec)
+        sqlite3_bind_int64(stmt, 5, Int64(filter.sortOrder))
         try stepDone(stmt)
     }
 
@@ -236,9 +290,10 @@ public final class SQLiteStore {
         let sql = """
         INSERT INTO app_activities (
             id, device_id, application_id, domain, title, path,
-            project_id, start_at, end_at, source, billing_status, is_deleted
+            project_id, project_assignment_source, is_project_locked, rule_id,
+            start_at, end_at, source, billing_status, is_deleted
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(id) DO UPDATE SET
             device_id = excluded.device_id,
             application_id = excluded.application_id,
@@ -246,6 +301,9 @@ public final class SQLiteStore {
             title = excluded.title,
             path = excluded.path,
             project_id = excluded.project_id,
+            project_assignment_source = excluded.project_assignment_source,
+            is_project_locked = excluded.is_project_locked,
+            rule_id = excluded.rule_id,
             start_at = excluded.start_at,
             end_at = excluded.end_at,
             source = excluded.source,
@@ -261,11 +319,14 @@ public final class SQLiteStore {
         bindOptionalText(stmt, 5, activity.title)
         bindOptionalText(stmt, 6, activity.path)
         bindOptionalText(stmt, 7, activity.projectID)
-        bindText(stmt, 8, activity.startAt)
-        bindText(stmt, 9, activity.endAt)
-        bindText(stmt, 10, activity.source.rawValue)
-        bindOptionalText(stmt, 11, activity.billingStatus?.rawValue)
-        sqlite3_bind_int64(stmt, 12, activity.isDeleted ? 1 : 0)
+        bindOptionalText(stmt, 8, activity.projectAssignmentSource?.rawValue)
+        bindOptionalBool(stmt, 9, activity.isProjectLocked)
+        bindOptionalText(stmt, 10, activity.ruleID)
+        bindText(stmt, 11, activity.startAt)
+        bindOptionalText(stmt, 12, activity.endAt)
+        bindText(stmt, 13, activity.source.rawValue)
+        bindOptionalText(stmt, 14, activity.billingStatus?.rawValue)
+        sqlite3_bind_int64(stmt, 15, activity.isDeleted ? 1 : 0)
         try stepDone(stmt)
     }
 
@@ -273,9 +334,9 @@ public final class SQLiteStore {
         let sql = """
         INSERT INTO task_activities (
             id, device_id, project_id, title, notes,
-            start_at, end_at, source, billing_status, is_deleted
+            start_at, end_at, overlap_policy, source, billing_status, is_deleted
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(id) DO UPDATE SET
             device_id = excluded.device_id,
             project_id = excluded.project_id,
@@ -283,6 +344,7 @@ public final class SQLiteStore {
             notes = excluded.notes,
             start_at = excluded.start_at,
             end_at = excluded.end_at,
+            overlap_policy = excluded.overlap_policy,
             source = excluded.source,
             billing_status = excluded.billing_status,
             is_deleted = excluded.is_deleted;
@@ -295,10 +357,11 @@ public final class SQLiteStore {
         bindText(stmt, 4, activity.title)
         bindOptionalText(stmt, 5, activity.notes)
         bindText(stmt, 6, activity.startAt)
-        bindText(stmt, 7, activity.endAt)
-        bindText(stmt, 8, activity.source.rawValue)
-        bindOptionalText(stmt, 9, activity.billingStatus?.rawValue)
-        sqlite3_bind_int64(stmt, 10, activity.isDeleted ? 1 : 0)
+        bindOptionalText(stmt, 7, activity.endAt)
+        bindOptionalText(stmt, 8, activity.overlapPolicy?.rawValue)
+        bindText(stmt, 9, activity.source.rawValue)
+        bindOptionalText(stmt, 10, activity.billingStatus?.rawValue)
+        sqlite3_bind_int64(stmt, 11, activity.isDeleted ? 1 : 0)
         try stepDone(stmt)
     }
 
@@ -330,6 +393,9 @@ public final class SQLiteStore {
             for project in batch.projects {
                 try upsertProject(project)
             }
+            for filter in batch.filters {
+                try upsertFilter(filter)
+            }
             for session in batch.activities {
                 switch session {
                 case .app(let appActivity):
@@ -340,8 +406,11 @@ public final class SQLiteStore {
             }
 
             let insertSQL = """
-            INSERT INTO import_batches (id, schema_version, device_id, source, file_hash, imported_at, record_count)
-            VALUES (?, ?, ?, ?, ?, ?, ?);
+            INSERT INTO import_batches (
+                id, schema_version, device_id, source, file_hash,
+                replacement_mode, supersedes_batch_id, imported_at, record_count
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
             """
             let insertStmt = try prepare(insertSQL)
             defer { sqlite3_finalize(insertStmt) }
@@ -350,8 +419,10 @@ public final class SQLiteStore {
             bindText(insertStmt, 3, batch.deviceID)
             bindText(insertStmt, 4, batch.source.rawValue)
             bindText(insertStmt, 5, batch.fileHash)
-            bindText(insertStmt, 6, batch.importedAt)
-            sqlite3_bind_int64(insertStmt, 7, Int64(batch.recordCount))
+            bindOptionalText(insertStmt, 6, batch.replacementMode?.rawValue)
+            bindOptionalText(insertStmt, 7, batch.supersedesBatchID)
+            bindText(insertStmt, 8, batch.importedAt)
+            sqlite3_bind_int64(insertStmt, 9, Int64(batch.recordCount))
             try stepDone(insertStmt)
 
             try execute("COMMIT;")
@@ -366,7 +437,7 @@ public final class SQLiteStore {
 
     public func fetchProjectsByID() throws -> [String: Project] {
         let sql = """
-        SELECT id, parent_id, title, color, sort_order, productivity_score,
+        SELECT id, parent_id, title, color, icon, pattern, sort_order, productivity_score,
                rule_spec_json, rule_priority, default_billing_status,
                hourly_rate_minor, currency_code, client_name
         FROM projects;
@@ -376,21 +447,53 @@ public final class SQLiteStore {
         var result: [String: Project] = [:]
         while sqlite3_step(stmt) == SQLITE_ROW {
             let id = columnText(stmt, 0) ?? ""
+            let decodedRuleSpec: RuleSpec?
+            if let ruleJSON = columnText(stmt, 8) {
+                decodedRuleSpec = try jsonDecoder.decode(RuleSpec.self, from: Data(ruleJSON.utf8))
+            } else {
+                decodedRuleSpec = nil
+            }
             let project = Project(
                 id: id,
                 parentID: columnText(stmt, 1),
                 title: columnText(stmt, 2) ?? "",
                 color: columnText(stmt, 3),
-                sortOrder: Int(sqlite3_column_int64(stmt, 4)),
-                productivityScore: Int(sqlite3_column_int64(stmt, 5)),
-                ruleSpecJSON: columnText(stmt, 6),
-                rulePriority: Int(sqlite3_column_int64(stmt, 7)),
-                defaultBillingStatus: columnText(stmt, 8).flatMap(BillingStatus.init(rawValue:)),
-                hourlyRateMinor: columnOptionalInt(stmt, 9),
-                currencyCode: columnText(stmt, 10),
-                clientName: columnText(stmt, 11)
+                icon: columnText(stmt, 4),
+                pattern: columnText(stmt, 5).flatMap(ProjectPattern.init(rawValue:)),
+                sortOrder: Int(sqlite3_column_int64(stmt, 6)),
+                productivityScore: Int(sqlite3_column_int64(stmt, 7)),
+                ruleSpec: decodedRuleSpec,
+                rulePriority: Int(sqlite3_column_int64(stmt, 9)),
+                defaultBillingStatus: columnText(stmt, 10).flatMap(BillingStatus.init(rawValue:)),
+                hourlyRateMinor: columnOptionalInt(stmt, 11),
+                currencyCode: columnText(stmt, 12),
+                clientName: columnText(stmt, 13)
             )
             result[id] = project
+        }
+        return result
+    }
+
+    public func fetchFiltersByID() throws -> [String: Filter] {
+        let sql = """
+        SELECT id, parent_id, title, filter_spec_json, sort_order
+        FROM filters;
+        """
+        let stmt = try prepare(sql)
+        defer { sqlite3_finalize(stmt) }
+        var result: [String: Filter] = [:]
+        while sqlite3_step(stmt) == SQLITE_ROW {
+            let id = columnText(stmt, 0) ?? ""
+            let specJSON = columnText(stmt, 3) ?? ""
+            let filterSpec = try jsonDecoder.decode(FilterSpec.self, from: Data(specJSON.utf8))
+            let filter = Filter(
+                id: id,
+                parentID: columnText(stmt, 1),
+                title: columnText(stmt, 2) ?? "",
+                filterSpec: filterSpec,
+                sortOrder: Int(sqlite3_column_int64(stmt, 4))
+            )
+            result[id] = filter
         }
         return result
     }
@@ -424,7 +527,7 @@ public final class SQLiteStore {
         let label: String
         let projectID: String?
         let startAt: String
-        let endAt: String
+        let endAt: String?
         let explicitBillingStatus: BillingStatus?
     }
 
@@ -445,7 +548,7 @@ public final class SQLiteStore {
             let domain = columnText(appStmt, 3)
             let projectID = columnText(appStmt, 4)
             let startAt = columnText(appStmt, 5) ?? ""
-            let endAt = columnText(appStmt, 6) ?? ""
+            let endAt = columnText(appStmt, 6)
             let explicitStatus = columnText(appStmt, 7).flatMap(BillingStatus.init(rawValue:))
 
             let appName = appsByID[applicationID]?.displayName ?? applicationID
@@ -483,7 +586,7 @@ public final class SQLiteStore {
             let title = columnText(taskStmt, 1) ?? ""
             let projectID = columnText(taskStmt, 2)
             let startAt = columnText(taskStmt, 3) ?? ""
-            let endAt = columnText(taskStmt, 4) ?? ""
+            let endAt = columnText(taskStmt, 4)
             let explicitStatus = columnText(taskStmt, 5).flatMap(BillingStatus.init(rawValue:))
 
             records.append(
@@ -533,10 +636,13 @@ public final class SQLiteStore {
             }
         }
         if let endBefore = filter.endBefore {
+            guard let recordEndAt = record.endAt else {
+                return false
+            }
             if let beforeDate = BillingResolver.parseISO8601(endBefore),
-               let recordEnd = BillingResolver.parseISO8601(record.endAt) {
+               let recordEnd = BillingResolver.parseISO8601(recordEndAt) {
                 if recordEnd > beforeDate { return false }
-            } else if record.endAt > endBefore {
+            } else if recordEndAt > endBefore {
                 return false
             }
         }
@@ -746,6 +852,14 @@ public final class SQLiteStore {
     private func bindOptionalInt(_ stmt: OpaquePointer, _ index: Int32, _ value: Int?) {
         if let value {
             sqlite3_bind_int64(stmt, index, Int64(value))
+        } else {
+            sqlite3_bind_null(stmt, index)
+        }
+    }
+
+    private func bindOptionalBool(_ stmt: OpaquePointer, _ index: Int32, _ value: Bool?) {
+        if let value {
+            sqlite3_bind_int64(stmt, index, value ? 1 : 0)
         } else {
             sqlite3_bind_null(stmt, index)
         }

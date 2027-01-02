@@ -1,0 +1,11 @@
+{
+  "id": "proj-non-iso-currency",
+  "title": "Non-ISO Currency Project",
+  "sortOrder": 0,
+  "productivityScore": 1,
+  "rulePriority": 0,
+  "defaultBillingStatus": "billable",
+  "hourlyRateMinor": 15000,
+  "currencyCode": "US1",
+  "clientName": "Acme Corp"
+}

@@ -1,0 +1,11 @@
+{
+  "id": "proj-neg-rate",
+  "title": "Negative Rate Project",
+  "sortOrder": 0,
+  "productivityScore": 1,
+  "rulePriority": 0,
+  "defaultBillingStatus": "billable",
+  "hourlyRateMinor": -100,
+  "currencyCode": "USD",
+  "clientName": "Acme Corp"
+}

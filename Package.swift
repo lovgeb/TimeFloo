@@ -4,7 +4,8 @@ import PackageDescription
 let package = Package(
     name: "TimeFloo",
     platforms: [
-        .macOS(.v13)
+        .macOS(.v13),
+        .iOS(.v16)
     ],
     products: [
         .library(
@@ -19,15 +20,18 @@ let package = Package(
     targets: [
         .systemLibrary(
             name: "CSQLite",
+            path: "Sources/CSQLite",
             pkgConfig: "sqlite3",
             providers: [
                 .apt(["libsqlite3-dev"]),
-                .brew(["sqlite3"])
+                .brew(["sqlite"])
             ]
         ),
         .target(
             name: "TimeFlooCore",
-            dependencies: ["CSQLite"]
+            dependencies: [
+                .target(name: "CSQLite", condition: .when(platforms: [.linux]))
+            ]
         ),
         .target(
             name: "TimeFlooCLILib",

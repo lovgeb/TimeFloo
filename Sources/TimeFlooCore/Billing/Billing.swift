@@ -6,11 +6,6 @@ public enum ExportFormat: String, Codable, Equatable, Sendable, CaseIterable {
     case markdown
 }
 
-public enum ActivityKind: String, Codable, Equatable, Sendable {
-    case appActivity = "app_activity"
-    case taskActivity = "task_activity"
-}
-
 public struct BillingFilter: Equatable, Sendable {
     public var billingStatus: BillingStatus?
     public var projectID: String?
@@ -41,7 +36,7 @@ public struct BillingExportEntry: Codable, Equatable, Sendable {
     public var projectTitle: String?
     public var clientName: String?
     public var startAt: String
-    public var endAt: String
+    public var endAt: String?
     public var durationSeconds: Int
     public var billingStatus: BillingStatus?
     public var billableDurationSeconds: Int
@@ -57,7 +52,7 @@ public struct BillingExportEntry: Codable, Equatable, Sendable {
         projectTitle: String?,
         clientName: String?,
         startAt: String,
-        endAt: String,
+        endAt: String?,
         durationSeconds: Int,
         billingStatus: BillingStatus?,
         billableDurationSeconds: Int,
@@ -208,8 +203,11 @@ public enum BillingResolver {
     }
 
     /// Computes non-negative duration in seconds between two ISO-8601 timestamps.
-    public static func durationSeconds(startAt: String, endAt: String) -> Int {
-        guard let start = parseISO8601(startAt), let end = parseISO8601(endAt) else {
+    /// Returns 0 for open/in-progress sessions where `endAt` is nil.
+    public static func durationSeconds(startAt: String, endAt: String?) -> Int {
+        guard let endAt,
+              let start = parseISO8601(startAt),
+              let end = parseISO8601(endAt) else {
             return 0
         }
         let delta = end.timeIntervalSince(start)
@@ -301,7 +299,7 @@ public enum BillingExporter {
                 entry.projectTitle ?? "",
                 entry.clientName ?? "",
                 entry.startAt,
-                entry.endAt,
+                entry.endAt ?? "",
                 String(entry.durationSeconds),
                 entry.billingStatus?.rawValue ?? "",
                 String(entry.billableDurationSeconds),
