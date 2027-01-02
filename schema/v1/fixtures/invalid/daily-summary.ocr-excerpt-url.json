@@ -1,0 +1,24 @@
+{
+  "schemaVersion": "1.0",
+  "date": "2026-01-16",
+  "timeZone": "UTC",
+  "device": {
+    "id": "dev-ios-1",
+    "globalID": "66666666-7777-8888-9999-aaaaaaaaaaaa",
+    "platform": "ios",
+    "displayName": "Test iPhone",
+    "lastSeenAt": "2026-01-16T21:00:00Z"
+  },
+  "source": "ocr",
+  "totalDurationSeconds": 900,
+  "entries": [
+    {
+      "durationSeconds": 900,
+      "reviewStatus": "needs_review",
+      "ocrMetadata": {
+        "confidence": 0.72,
+        "rawTextExcerpt": "https://example.com/private?token=abc 15m"
+      }
+    }
+  ]
+}

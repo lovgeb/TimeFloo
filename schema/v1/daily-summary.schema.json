@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://raw.githubusercontent.com/lovgeb/TimeFloo/main/schema/v1/daily-summary.schema.json",
   "title": "TimeFloo Daily Usage Summary (v1)",
-  "description": "Schema v1 contract for privacy-preserving daily usage totals per device, suitable for local reports, exports, iOS Shortcuts bridges, and screenshot OCR imports.",
+  "description": "Schema v1 contract for privacy-preserving daily usage totals per device, suitable for local reports, exports, iOS Shortcuts bridges, and screenshot OCR imports with optional OCR confidence metadata and review status.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -53,6 +53,19 @@
       "minimum": 0,
       "default": null
     },
+    "reviewStatus": {
+      "$ref": "#/$defs/ReviewStatus",
+      "default": "unverified",
+      "description": "Optional verification state for this daily summary. Defaults to 'unverified' when omitted; verified summaries are not silently overwritten without an explicit 'replace_by_day' mode."
+    },
+    "ocrMetadata": {
+      "anyOf": [
+        { "$ref": "#/$defs/OCRMetadata" },
+        { "type": "null" }
+      ],
+      "default": null,
+      "description": "Optional summary-level OCR confidence and bounded raw text excerpt for screenshot OCR imports."
+    },
     "entries": {
       "type": "array",
       "items": {
@@ -65,6 +78,33 @@
       "type": "string",
       "enum": ["task_precedence_union", "raw_sum"],
       "description": "Aggregation rule for concurrent AppActivity and TaskActivity spans: 'task_precedence_union' (default) subtracts overlapping AppActivity seconds whenever an 'override_auto' TaskActivity covers the same interval; 'raw_sum' sums intervals without overlap deduplication."
+    },
+    "ReviewStatus": {
+      "type": "string",
+      "enum": ["unverified", "needs_review", "verified", "rejected"],
+      "description": "Verification status for imported summaries and OCR entries: 'unverified' (not yet reviewed), 'needs_review' (flagged below confidence threshold and excluded from verified totals), 'verified' (confirmed by the user), or 'rejected' (excluded from reports)."
+    },
+    "OCRMetadata": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Privacy-bounded metadata captured during local on-device screenshot OCR parsing.",
+      "properties": {
+        "confidence": {
+          "type": ["number", "null"],
+          "minimum": 0.0,
+          "maximum": 1.0,
+          "default": null,
+          "description": "On-device OCR confidence score in [0.0, 1.0]. Entries below the configured threshold default to reviewStatus 'needs_review'."
+        },
+        "rawTextExcerpt": {
+          "type": ["string", "null"],
+          "minLength": 1,
+          "maxLength": 160,
+          "pattern": "^(?!.*[A-Za-z][A-Za-z0-9+.-]*://)(?!.*\\?[^\\s]*=)[^\\r\\n]+$",
+          "default": null,
+          "description": "Short, bounded single-line OCR text excerpt storing only app labels and duration tokens (max 160 characters; no full URLs, query parameters, or private window content)."
+        }
+      }
     },
     "DailyEntry": {
       "type": "object",
@@ -128,6 +168,19 @@
           "type": ["integer", "null"],
           "minimum": 0,
           "default": null
+        },
+        "reviewStatus": {
+          "$ref": "#/$defs/ReviewStatus",
+          "default": "unverified",
+          "description": "Optional verification state for this entry. OCR entries below the configured confidence threshold default to 'needs_review' and remain excluded from verified summary totals until marked 'verified'."
+        },
+        "ocrMetadata": {
+          "anyOf": [
+            { "$ref": "#/$defs/OCRMetadata" },
+            { "type": "null" }
+          ],
+          "default": null,
+          "description": "Optional per-entry OCR confidence score and bounded raw text excerpt."
         }
       }
     }
