@@ -32,9 +32,21 @@
     "source": {
       "$ref": "activity-session.schema.json#/$defs/ActivitySource"
     },
+    "reconciliationMode": {
+      "$ref": "#/$defs/ReconciliationMode",
+      "default": "task_precedence_union",
+      "description": "Overlap reconciliation rule used to compute totalDurationSeconds and DailyEntry.durationSeconds. Defaults to 'task_precedence_union', which subtracts overlapping AppActivity seconds whenever an 'override_auto' TaskActivity covers the same interval."
+    },
     "totalDurationSeconds": {
       "type": "integer",
-      "minimum": 0
+      "minimum": 0,
+      "description": "Total active duration in seconds for the day. Under the default 'task_precedence_union' reconciliationMode, overlapping AppActivity seconds covered by an 'override_auto' TaskActivity are subtracted so concurrent intervals are counted once."
+    },
+    "overlapAdjustedSeconds": {
+      "type": ["integer", "null"],
+      "minimum": 0,
+      "default": null,
+      "description": "Total overlapping AppActivity seconds subtracted from raw totals under 'task_precedence_union' reconciliation; null when not computed or not applicable."
     },
     "idleDurationSeconds": {
       "type": ["integer", "null"],
@@ -49,6 +61,11 @@
     }
   },
   "$defs": {
+    "ReconciliationMode": {
+      "type": "string",
+      "enum": ["task_precedence_union", "raw_sum"],
+      "description": "Aggregation rule for concurrent AppActivity and TaskActivity spans: 'task_precedence_union' (default) subtracts overlapping AppActivity seconds whenever an 'override_auto' TaskActivity covers the same interval; 'raw_sum' sums intervals without overlap deduplication."
+    },
     "DailyEntry": {
       "type": "object",
       "additionalProperties": false,
@@ -76,7 +93,8 @@
         },
         "durationSeconds": {
           "type": "integer",
-          "minimum": 0
+          "minimum": 0,
+          "description": "Entry duration in seconds. Under the default 'task_precedence_union' reconciliationMode, overlapping AppActivity seconds covered by an 'override_auto' TaskActivity are subtracted from the corresponding AppActivity entry."
         },
         "sessionCount": {
           "type": ["integer", "null"],

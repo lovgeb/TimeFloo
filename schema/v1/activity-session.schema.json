@@ -19,8 +19,13 @@
     },
     "ProjectAssignmentSource": {
       "type": "string",
-      "enum": ["unassigned", "rule", "manual"],
-      "description": "Origin of the current projectID assignment: untouched ('unassigned'), matched by a rule ('rule'), or explicitly overridden/unassigned by the user ('manual')."
+      "enum": ["unassigned", "rule", "manual", "imported"],
+      "description": "Origin of the current projectID assignment: untouched ('unassigned'), matched by a rule ('rule'), explicitly overridden/unassigned by the user ('manual'), or supplied by an external import ('imported')."
+    },
+    "OverlapPolicy": {
+      "type": "string",
+      "enum": ["override_auto", "parallel_additive", "fill_idle_only"],
+      "description": "How a TaskActivity interval reconciles with concurrent AppActivity intervals during aggregation: subtract overlapping AppActivity time ('override_auto'), add both durations ('parallel_additive'), or count only non-overlapping/idle portions ('fill_idle_only')."
     },
     "Device": {
       "type": "object",
@@ -128,13 +133,18 @@
         "projectAssignmentSource": {
           "$ref": "#/$defs/ProjectAssignmentSource",
           "default": "unassigned",
-          "description": "Provenance of projectID. Records with 'manual' (including explicit manual unassignment where projectID is null) are protected from retroactive rule runs unless forced."
+          "description": "Provenance of projectID. Records with 'manual' (including explicit manual unassignment where projectID is null) or isProjectLocked set to true are protected from retroactive rule runs unless forced."
+        },
+        "isProjectLocked": {
+          "type": "boolean",
+          "default": false,
+          "description": "When true, prevents retroactive rule re-application from overwriting projectID unless the user explicitly requests a forced override."
         },
         "ruleID": {
           "type": ["string", "null"],
           "minLength": 1,
           "default": null,
-          "description": "Identifier of the rule that assigned projectID when projectAssignmentSource is 'rule'; null for 'unassigned' and 'manual' records."
+          "description": "Identifier of the rule that assigned projectID when projectAssignmentSource is 'rule'; null for 'unassigned', 'manual', and 'imported' records."
         },
         "startAt": { "type": "string", "format": "date-time" },
         "endAt": {
@@ -164,6 +174,11 @@
           "format": "date-time",
           "default": null,
           "description": "ISO 8601 end timestamp; null marks an open (running) manual timer."
+        },
+        "overlapPolicy": {
+          "$ref": "#/$defs/OverlapPolicy",
+          "default": "override_auto",
+          "description": "Overlap reconciliation policy against concurrent AppActivity intervals; defaults to 'override_auto' so manual timers take precedence without double-counting."
         },
         "source": { "$ref": "#/$defs/ActivitySource" },
         "isDeleted": { "type": "boolean", "default": false }

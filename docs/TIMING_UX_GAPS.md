@@ -8,9 +8,9 @@
 
 Before differentiating, TimeFloo should preserve the core workflows that make automated time tracking genuinely useful:
 
-1. **Separated auto vs. manual records**: Automatic `AppActivity` spans stay distinct from intentional `TaskActivity` time entries so raw history is never overwritten.
+1. **Separated auto vs. manual records with overlap precedence**: Automatic `AppActivity` spans stay distinct from intentional `TaskActivity` time entries so raw history is never overwritten. During aggregation and timeline reporting, `task_precedence_union` is the default reconciliation rule: `TaskActivity` records default to `overlapPolicy: "override_auto"`, subtracting overlapping `AppActivity` seconds from `DailyUsageSummary.totalDurationSeconds` and `DailyEntry.durationSeconds` so concurrent intervals are counted once under the manual `TaskActivity` project instead of double-counting.
 2. **Normalized activity dimensions**: Deduplicating `Application`, `Title`, and `Path` keeps SQLite compact and queries fast across months of data.
-3. **Hierarchical projects + ordered rules**: Nested projects with deterministic, priority-ordered rule evaluation and retroactive re-application.
+3. **Hierarchical projects + ordered rules with manual override locking**: Nested projects with deterministic, priority-ordered rule evaluation and retroactive re-application. Retroactive rule runs guarantee that `AppActivity` records with `projectAssignmentSource: "manual"` or `isProjectLocked: true` are preserved and skipped by default unless the user explicitly opts in to a forced override, and dry-run previews report counts of updated records, unchanged records, and skipped manual overrides.
 4. **Idle/away-break recovery**: Prompting users to classify away time with coalescing thresholds, call awareness, and never-idle app exclusions.
 5. **Dry-run safety for batch changes**: Previewing rule audits and bulk activity reassignments before mutating history.
 6. **Local-first AI agent access (MCP)**: Exposing structured local queries with explicit client approval rather than forcing cloud uploads.
