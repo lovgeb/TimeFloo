@@ -22,6 +22,15 @@
       "enum": ["unassigned", "rule", "manual"],
       "description": "Origin of the current projectID assignment: untouched ('unassigned'), matched by a rule ('rule'), or explicitly overridden/unassigned by the user ('manual')."
     },
+    "NullableHostname": {
+      "type": ["string", "null"],
+      "format": "hostname",
+      "minLength": 1,
+      "maxLength": 253,
+      "pattern": "^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$",
+      "default": null,
+      "description": "Optional RFC 1123 hostname only (e.g. 'example.com', 'localhost', or punycode 'xn--...'). Full URLs, schemes, ports, paths, query strings, fragments, and whitespace are disallowed."
+    },
     "Device": {
       "type": "object",
       "additionalProperties": false,
@@ -110,7 +119,7 @@
         "deviceID": { "type": "string", "minLength": 1 },
         "applicationID": { "type": "string", "minLength": 1 },
         "domain": {
-          "type": ["string", "null"],
+          "$ref": "#/$defs/NullableHostname",
           "default": null,
           "description": "Hostname only (e.g. 'example.com'). Full URLs and query strings must not be stored in default mode."
         },
