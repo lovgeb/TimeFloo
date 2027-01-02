@@ -1,0 +1,14 @@
+{
+  "kind": "app_activity",
+  "id": "act-invalid-url-001",
+  "deviceID": "dev-macos-1",
+  "applicationID": "app-safari",
+  "domain": "https://example.com/private?token=secret",
+  "title": null,
+  "path": null,
+  "projectID": null,
+  "startAt": "2026-01-15T09:00:00Z",
+  "endAt": "2026-01-15T09:30:00Z",
+  "source": "native",
+  "isDeleted": false
+}

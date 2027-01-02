@@ -70,6 +70,32 @@
       "type": "object",
       "additionalProperties": false,
       "required": ["durationSeconds"],
+      "anyOf": [
+        {
+          "required": ["application"],
+          "properties": {
+            "application": { "type": "object" }
+          }
+        },
+        {
+          "required": ["domain"],
+          "properties": {
+            "domain": { "type": "string" }
+          }
+        },
+        {
+          "required": ["projectID"],
+          "properties": {
+            "projectID": { "type": "string" }
+          }
+        },
+        {
+          "required": ["categoryHint"],
+          "properties": {
+            "categoryHint": { "type": "string" }
+          }
+        }
+      ],
       "properties": {
         "application": {
           "anyOf": [
@@ -79,16 +105,18 @@
           "default": null
         },
         "domain": {
-          "type": ["string", "null"],
+          "$ref": "activity-session.schema.json#/$defs/NullableHostname",
           "default": null,
           "description": "Optional hostname only (never a full URL or query string)."
         },
         "projectID": {
           "type": ["string", "null"],
+          "minLength": 1,
           "default": null
         },
         "categoryHint": {
           "type": ["string", "null"],
+          "minLength": 1,
           "default": null
         },
         "durationSeconds": {
