@@ -1,0 +1,17 @@
+{
+  "kind": "app_activity",
+  "id": "act-imported-001",
+  "deviceID": "dev-ios-1",
+  "applicationID": "app-safari",
+  "domain": "example.com",
+  "title": null,
+  "path": null,
+  "projectID": "proj-research",
+  "projectAssignmentSource": "imported",
+  "isProjectLocked": false,
+  "ruleID": null,
+  "startAt": "2026-01-15T11:00:00Z",
+  "endAt": "2026-01-15T11:20:00Z",
+  "source": "shortcut",
+  "isDeleted": false
+}
